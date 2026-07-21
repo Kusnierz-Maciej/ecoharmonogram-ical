@@ -16,6 +16,6 @@ public class CacheDurationResolver : ICacheDurationResolver
         var match = _settings.Durations
             .FirstOrDefault(e => cacheKey.StartsWith(e.Prefix, StringComparison.OrdinalIgnoreCase));
 
-        return match is not null ? match.Duration : fallback;
+        return match?.Duration ?? fallback;
     }
 }
