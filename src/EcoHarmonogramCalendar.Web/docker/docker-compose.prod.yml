@@ -1,0 +1,12 @@
+services:
+  ecoharmonogram-calendar:
+    container_name: ecoharmonogram-calendar
+    image: ecoharmonogram-calendar:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./appsettings.Docker.json:/app/appsettings.Docker.json:ro
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - Security__ApiKeys__0=${Security__ApiKeys__0}
+    restart: unless-stopped
