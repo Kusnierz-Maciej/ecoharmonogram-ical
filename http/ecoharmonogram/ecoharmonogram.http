@@ -1,0 +1,21 @@
+@BaseUrl = https://www.ecoharmonogram.pl/api/api.php
+
+### 1. Get Towns
+GET {{BaseUrl}}?action=getTowns&townName=Tarnowskie Góry
+
+###
+
+### 2. Get Schedule Periods
+GET {{BaseUrl}}?action=getSchedulePeriods&townId=4549
+
+###
+
+### 3. Get Streets
+GET {{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=11341&streetName=Rynek&number=4
+
+###
+
+### 4. Get Schedule
+GET {{BaseUrl}}?action=getSchedules&streetId=30498847&schedulePeriodId=11341
+
+###
