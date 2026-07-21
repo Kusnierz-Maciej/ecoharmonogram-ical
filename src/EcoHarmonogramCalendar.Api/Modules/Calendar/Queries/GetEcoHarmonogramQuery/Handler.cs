@@ -31,15 +31,14 @@ internal class Handler
             .Where(t => CultureIgnoreCase.Equals(t.Name, request.TownName))
             .ToList();
 
-        if (matchingTowns.Count == 0)
+        switch (matchingTowns.Count)
         {
-            _logger.LogWarning("No town found with name '{TownName}'", request.TownName);
-            return new QueryResult.NotFound($"No town found with name '{request.TownName}'.");
-        }
-        if (matchingTowns.Count > 1)
-        {
-            _logger.LogWarning("Multiple towns found with name '{TownName}'", request.TownName);
-            return new QueryResult.NotFound($"Multiple towns found with name '{request.TownName}'. Please be more specific.");
+            case 0:
+                _logger.LogWarning("No town found with name '{TownName}'", request.TownName);
+                return new QueryResult.NotFound($"No town found with name '{request.TownName}'.");
+            case > 1:
+                _logger.LogWarning("Multiple towns found with name '{TownName}'", request.TownName);
+                return new QueryResult.NotFound($"Multiple towns found with name '{request.TownName}'. Please be more specific.");
         }
 
         var town = matchingTowns.Single();

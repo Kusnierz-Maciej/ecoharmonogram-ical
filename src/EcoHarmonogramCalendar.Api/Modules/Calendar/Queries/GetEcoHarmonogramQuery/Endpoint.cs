@@ -34,6 +34,8 @@ internal abstract record QueryResult
 
 internal class Endpoint
 {
+    private const string ICalendarContentType = "text/calendar; charset=utf-8";
+    private const string ICalendarFileName = "ecoharmonogram.ics";
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder endpoints) =>
         endpoints
             .MapGet(
@@ -49,8 +51,8 @@ internal class Endpoint
                     if (cache.TryGetValue(cacheKey, out string? cachedIcal) && cachedIcal is not null)
                         return TypedResults.File(
                             System.Text.Encoding.UTF8.GetBytes(cachedIcal),
-                            contentType: "text/calendar; charset=utf-8",
-                            fileDownloadName: "ecoharmonogram.ics");
+                            contentType: ICalendarContentType,
+                            fileDownloadName: ICalendarFileName);
 
                     var result = await handler.Handle(request, cancellationToken);
 
@@ -80,8 +82,8 @@ internal class Endpoint
 
         return TypedResults.File(
             System.Text.Encoding.UTF8.GetBytes(icalContent),
-            contentType: "text/calendar; charset=utf-8",
-            fileDownloadName: "ecoharmonogram.ics");
+            contentType: ICalendarContentType,
+            fileDownloadName: ICalendarFileName);
     }
 
     private static string? BuildCalendar(List<ScheduleEntry> entries, string location)
