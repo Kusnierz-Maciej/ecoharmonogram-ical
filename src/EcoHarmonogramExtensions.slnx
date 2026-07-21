@@ -1,3 +1,7 @@
 <Solution>
+  <Folder Name="/SolutionFiles/">
+    <File Path="..\Directory.Packages.props" />
+  </Folder>
   <Project Path="EcoHarmonogramApiClient/EcoHarmonogramApiClient.csproj" />
+  <Project Path="EcoHarmonogramCalendar.Web/EcoHarmonogramCalendar.Web.csproj" />
 </Solution>
