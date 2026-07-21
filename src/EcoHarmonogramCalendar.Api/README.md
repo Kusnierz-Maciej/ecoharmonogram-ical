@@ -1,54 +1,38 @@
 # EcoHarmonogramCalendar.Api
 
-## Building with Docker
+## Building and deploying to Synology NAS
 
-The `Dockerfile` is in `src/EcoHarmonogramCalendar.Api/` but requires the repository root as the build context (it copies from `src/`). All `docker build` commands must be run from the repo root.
+Run all commands from the **repository root**.
 
-```bash
-cd <repo-root>
-```
+### 1. Build the image
 
-Build the image:
-```bash
-docker build -f src/EcoHarmonogramCalendar.Api/Dockerfile -t ecoharmonogram-calendar:latest .
-```
+Replace `v1.0.0` with the actual version:
 
-Build and tag with version:
 ```bash
 docker build -f src/EcoHarmonogramCalendar.Api/Dockerfile \
              -t ecoharmonogram-calendar:latest \
              -t ecoharmonogram-calendar:v1.0.0 .
 ```
 
-Export to file:
+### 2. Export to file
+
 ```bash
 mkdir -p bin
 docker save ecoharmonogram-calendar:latest | gzip > ./bin/ecoharmonogram-calendar.tar.gz
 ```
 
-Tag an existing image:
-```bash
-docker tag ecoharmonogram-calendar:v1.0.0 ecoharmonogram-calendar:latest
-```
-
-## Loading on target machine (Synology NAS)
+### 3. Copy to Synology
 
 ```bash
-docker load < ./bin/ecoharmonogram-calendar.tar.gz
+scp ./bin/ecoharmonogram-calendar.tar.gz user@synology:/path/to/destination/
 ```
 
-## Cleanup
+### 4. Remove local image
 
-Remove dangling (untagged) images:
 ```bash
-docker image prune -f
+docker rmi ecoharmonogram-calendar:latest ecoharmonogram-calendar:v1.0.0
 ```
 
-Remove all unused images:
-```bash
-docker image prune -a
-```
+---
 
-## Running
-
-See `docker/` directory for `docker-compose.prod.yml` and `example.env`.
+See `src/EcoHarmonogramCalendar.Api/docker/` for deployment instructions on the Synology.

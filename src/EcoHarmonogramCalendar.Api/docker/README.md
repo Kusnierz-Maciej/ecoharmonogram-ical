@@ -1,39 +1,34 @@
-# EcoHarmonogramCalendar — Docker deployment
+# Deployment on Synology NAS
 
-## Setup
+### 1. Load the image
 
-1. Copy `example.env` to `.env` and fill in your values:
-   ```bash
-   cp example.env .env
-   ```
+```bash
+docker load < ./ecoharmonogram-calendar.tar.gz
+```
 
-2. Edit `.env` with your API keys.
+### 2. Configure
 
-3. (Optional) If terminating HTTPS in the container, place your `.pfx` certificate
-   in a `certs/` directory and uncomment the relevant lines in `docker-compose.prod.yml`
-   and `.env`. Otherwise use a reverse proxy (Nginx, Traefik) for TLS termination.
+Copy `example.env` to `.env` and set your API keys:
 
-## Running
+```bash
+cp example.env .env
+```
+
+### 3. Start
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env up -d
 ```
 
-## Stopping
-
-```bash
-docker compose -f docker-compose.prod.yml down
-```
-
-## Updating
-
-```bash
-docker load < ../bin/ecoharmonogram-calendar.tar.gz
-docker compose -f docker-compose.prod.yml --env-file .env up -d --force-recreate
-```
-
-## Logs
+### 4. Logs
 
 ```bash
 docker logs ecoharmonogram-calendar -f
+```
+
+### 5. Update
+
+```bash
+docker load < ./ecoharmonogram-calendar.tar.gz
+docker compose -f docker-compose.prod.yml --env-file .env up -d --force-recreate
 ```
