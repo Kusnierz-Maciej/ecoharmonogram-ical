@@ -4,7 +4,6 @@ using Ical.Net.DataTypes;
 using Ical.Net.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace EcoHarmonogramCalendar.Api.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 
@@ -35,16 +34,13 @@ internal abstract record QueryResult
 
 internal class Endpoint
 {
-    private static readonly TimeSpan DefaultCacheDuration = TimeSpan.FromHours(24);
-
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder endpoints) =>
         endpoints
             .MapGet(
                 "calendar",
                 async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> (
                     [FromServices] Handler handler,
-                    [FromServices] IMemoryCache cache,
-                    [FromServices] ICacheDurationResolver cacheDurationResolver,
+                    [FromServices] IControlledMemoryCache cache,
                     [AsParameters] Request request,
                     CancellationToken cancellationToken) =>
                 {
@@ -60,7 +56,7 @@ internal class Endpoint
 
                     return result switch
                     {
-                        QueryResult.Success success => BuildIcalResponse(success, request, cacheKey, cache, cacheDurationResolver),
+                        QueryResult.Success success => BuildIcalResponse(success, request, cacheKey, cache),
                         QueryResult.ValidationFailed failed => TypedResults.ValidationProblem(failed.Errors),
                         QueryResult.NotFound notFound => TypedResults.Problem(detail: notFound.Message, statusCode: StatusCodes.Status400BadRequest),
                         QueryResult.Error error => TypedResults.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
@@ -72,8 +68,7 @@ internal class Endpoint
             .WithDescription("Returns the eco harmonogram collection calendar for a given address in iCalendar format.");
 
     private static Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem> BuildIcalResponse(
-        QueryResult.Success success, Request request,
-        string cacheKey, IMemoryCache cache, ICacheDurationResolver cacheDurationResolver)
+        QueryResult.Success success, Request request, string cacheKey, IControlledMemoryCache cache)
     {
         var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
         var icalContent = BuildCalendar(success.Entries, location);
@@ -81,8 +76,7 @@ internal class Endpoint
         if (icalContent is null)
             return TypedResults.Problem(detail: "Failed to serialize calendar.", statusCode: StatusCodes.Status500InternalServerError);
 
-        var duration = cacheDurationResolver.Resolve(cacheKey, DefaultCacheDuration);
-        cache.Set(cacheKey, icalContent, duration);
+        cache.Set(cacheKey, icalContent);
 
         return TypedResults.File(
             System.Text.Encoding.UTF8.GetBytes(icalContent),

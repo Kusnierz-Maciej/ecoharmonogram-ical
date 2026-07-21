@@ -11,6 +11,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.Configure<CacheSettings>(configuration.GetSection("Cache"));
         services.AddMemoryCache();
         services.AddSingleton<ICacheDurationResolver, CacheDurationResolver>();
+        services.AddTransient<IControlledMemoryCache, ControlledMemoryCache>();
         return services;
     }
 }
