@@ -1,4 +1,4 @@
-namespace EcoHarmonogramCalendar.Web.Security;
+namespace EcoHarmonogramCalendar.Api.Infrastructure.Security;
 
 public class SecuritySettings
 {

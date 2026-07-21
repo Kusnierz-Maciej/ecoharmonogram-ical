@@ -1,4 +1,4 @@
-namespace EcoHarmonogramCalendar.Web.Cache;
+namespace EcoHarmonogramCalendar.Api.Infrastructure.Cache;
 
 public class CacheDurationEntry
 {

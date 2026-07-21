@@ -1,8 +1,8 @@
-# EcoHarmonogramCalendar.Web
+# EcoHarmonogramCalendar.Api
 
 ## Building with Docker
 
-The `Dockerfile` is in `src/EcoHarmonogramCalendar.Web/` but requires the repository root as the build context (it copies from `src/`). All `docker build` commands must be run from the repo root.
+The `Dockerfile` is in `src/EcoHarmonogramCalendar.Api/` but requires the repository root as the build context (it copies from `src/`). All `docker build` commands must be run from the repo root.
 
 ```bash
 cd <repo-root>
@@ -10,12 +10,12 @@ cd <repo-root>
 
 Build the image:
 ```bash
-docker build -f src/EcoHarmonogramCalendar.Web/Dockerfile -t ecoharmonogram-calendar:latest .
+docker build -f src/EcoHarmonogramCalendar.Api/Dockerfile -t ecoharmonogram-calendar:latest .
 ```
 
 Build and tag with version:
 ```bash
-docker build -f src/EcoHarmonogramCalendar.Web/Dockerfile \
+docker build -f src/EcoHarmonogramCalendar.Api/Dockerfile \
              -t ecoharmonogram-calendar:latest \
              -t ecoharmonogram-calendar:v1.0.0 .
 ```

@@ -3,5 +3,5 @@
     <File Path="..\Directory.Packages.props" />
   </Folder>
   <Project Path="EcoHarmonogramApiClient/EcoHarmonogramApiClient.csproj" />
-  <Project Path="EcoHarmonogramCalendar.Web/EcoHarmonogramCalendar.Web.csproj" />
+  <Project Path="EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj" />
 </Solution>

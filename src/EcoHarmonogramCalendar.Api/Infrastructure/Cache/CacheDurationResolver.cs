@@ -1,11 +1,6 @@
 using Microsoft.Extensions.Options;
 
-namespace EcoHarmonogramCalendar.Web.Cache;
-
-public interface ICacheDurationResolver
-{
-    TimeSpan Resolve(string cacheKey, TimeSpan fallback);
-}
+namespace EcoHarmonogramCalendar.Api.Infrastructure.Cache;
 
 public class CacheDurationResolver : ICacheDurationResolver
 {
