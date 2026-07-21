@@ -1,5 +1,8 @@
 using EcoHarmonogramApiClient;
 using FluentValidation;
+using Ical.Net.CalendarComponents;
+using Ical.Net.DataTypes;
+using Ical.Net.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 
@@ -22,8 +25,6 @@ internal record Request
 
 internal record ScheduleEntry(DateOnly Date, string Title);
 
-internal record Response(List<ScheduleEntry> Entries);
-
 internal class RequestValidator : AbstractValidator<Request>
 {
     public RequestValidator()
@@ -41,14 +42,14 @@ internal class Endpoint
         return endpoints
             .MapGet(
                 "calendar",
-                async Task<Results<Ok<Response>, ProblemHttpResult, ValidationProblem>> (
+                async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> (
                     [FromServices] Handler handler,
                     [AsParameters] Request request,
                     CancellationToken cancellationToken)
                     => await handler.Handle(request, cancellationToken))
             .WithTags("Calendar")
             .WithName("GetEcoHarmonogram")
-            .WithDescription("Returns the eco harmonogram collection calendar for a given address.");
+            .WithDescription("Returns the eco harmonogram collection calendar for a given address in iCalendar format.");
     }
 }
 
@@ -82,7 +83,7 @@ internal class Handler
         _api = api;
     }
 
-    public async Task<Results<Ok<Response>, ProblemHttpResult, ValidationProblem>> Handle(
+    public async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> Handle(
         Request request, CancellationToken cancellationToken = default)
     {
         var validationResult = await _validator.ValidateAsync(request, cancellationToken);
@@ -188,7 +189,37 @@ internal class Handler
 
         _logger.LogInformation("Returning {EntryCount} schedule entries for '{StreetName} {HouseNumber}'", entries.Count, request.StreetName, request.HouseNumber);
 
-        return TypedResults.Ok(new Response(entries));
+        var location = $"{request.StreetName} {request.HouseNumber}, {town.Name}, Poland";
+        var icalContent = BuildCalendar(entries, location);
+
+        if (icalContent is null)
+        {
+            _logger.LogError("iCalendar serialization returned null for '{StreetName} {HouseNumber}'", request.StreetName, request.HouseNumber);
+            return Problem(StatusCodes.Status500InternalServerError, "Failed to serialize calendar.");
+        }
+
+        return TypedResults.File(
+            System.Text.Encoding.UTF8.GetBytes(icalContent),
+            contentType: "text/calendar; charset=utf-8",
+            fileDownloadName: "ecoharmonogram.ics");
+    }
+
+    private static string? BuildCalendar(List<ScheduleEntry> entries, string location)
+    {
+        var calendar = new Ical.Net.Calendar();
+
+        foreach (var entry in entries)
+        {
+            var calEvent = new CalendarEvent
+            {
+                Summary = entry.Title,
+                Location = location,
+                Start = new CalDateTime(entry.Date.Year, entry.Date.Month, entry.Date.Day),
+            };
+            calendar.Events.Add(calEvent);
+        }
+
+        return new CalendarSerializer().SerializeToString(calendar);
     }
 
     private static ProblemHttpResult Problem(int statusCode, string detail) =>

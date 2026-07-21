@@ -14,6 +14,8 @@ RUN dotnet restore src/EcoHarmonogramCalendar.Web/EcoHarmonogramCalendar.Web.csp
 COPY src/ src/
 RUN dotnet publish src/EcoHarmonogramCalendar.Web/EcoHarmonogramCalendar.Web.csproj \
     -c Release \
+    -r linux-x64 \
+    --no-self-contained \
     -o /app/publish \
     --no-restore
 
