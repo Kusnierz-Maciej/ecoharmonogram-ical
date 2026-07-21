@@ -10,13 +10,13 @@ namespace EcoHarmonogramCalendar.Api.Modules.Calendar.Queries.GetEcoHarmonogramQ
 internal record Request
 {
     [FromQuery]
-    public required string TownName { get; init; }
+    public string? TownName { get; init; }
 
     [FromQuery]
-    public required string StreetName { get; init; }
+    public string? StreetName { get; init; }
 
     [FromQuery]
-    public required string HouseNumber { get; init; }
+    public string? HouseNumber { get; init; }
 
     [FromQuery]
     public string? Exclude { get; init; }

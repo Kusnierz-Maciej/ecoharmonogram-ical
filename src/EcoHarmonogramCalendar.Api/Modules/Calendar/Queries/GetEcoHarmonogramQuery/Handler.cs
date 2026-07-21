@@ -25,7 +25,7 @@ internal class Handler
             return new QueryResult.ValidationFailed(validationResult.ToDictionary());
 
         // Step 1: Find town
-        var townsResponse = await _api.GetTownsAsync(new() { TownName = request.TownName }, cancellationToken);
+        var townsResponse = await _api.GetTownsAsync(new() { TownName = request.TownName! }, cancellationToken);
 
         var matchingTowns = townsResponse.Towns
             .Where(t => CultureIgnoreCase.Equals(t.Name, request.TownName))
@@ -66,8 +66,8 @@ internal class Handler
         {
             TownId = town.Id,
             SchedulePeriodId = period.Id,
-            StreetName = request.StreetName,
-            Number = request.HouseNumber
+            StreetName = request.StreetName!,
+            Number = request.HouseNumber!
         }, cancellationToken);
 
         if (streetsResponse.Streets.Count == 0)
