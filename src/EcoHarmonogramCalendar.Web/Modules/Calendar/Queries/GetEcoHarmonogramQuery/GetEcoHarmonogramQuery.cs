@@ -30,9 +30,9 @@ internal class RequestValidator : AbstractValidator<Request>
 
 internal class Endpoint
 {
-    public static void MapEndpoint(IEndpointRouteBuilder endpoints)
+    public static RouteHandlerBuilder MapEndpoint(IEndpointRouteBuilder endpoints)
     {
-        endpoints
+        return endpoints
             .MapGet(
                 "calendar",
                 async Task<Results<Ok<Response>, ValidationProblem>> (
@@ -55,10 +55,9 @@ internal static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IEndpointRouteBuilder MapGetEcoHarmonogramQuery(this IEndpointRouteBuilder endpoints)
+    public static RouteHandlerBuilder MapGetEcoHarmonogramQuery(this IEndpointRouteBuilder endpoints)
     {
-        Endpoint.MapEndpoint(endpoints);
-        return endpoints;
+        return Endpoint.MapEndpoint(endpoints);
     }
 }
 

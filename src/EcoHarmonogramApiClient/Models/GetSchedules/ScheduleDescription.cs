@@ -1,5 +1,6 @@
 namespace EcoHarmonogramApiClient.Models.GetSchedules;
 
+// Known names: TERMIN PŁATNOŚCI, ODPADY ZMIESZANE, WIELKOGABARYTY, BIO, ODPADY SEGREGOWANE
 public class ScheduleDescription
 {
     public int Id { get; init; }

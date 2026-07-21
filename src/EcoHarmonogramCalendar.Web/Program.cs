@@ -1,10 +1,17 @@
-using EcoHarmonogramCalendar.Web.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 using EcoHarmonogramApiClient;
+using EcoHarmonogramCalendar.Web.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
+using EcoHarmonogramCalendar.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+
+// Api Client
 builder.Services.AddEcoHarmonogramApiClient();
+
+// Security
+builder.Services.Configure<SecuritySettings>(builder.Configuration.GetSection("Security"));
+builder.Services.AddTransient<ApiKeyEndpointFilter>();
 
 // Queries
 builder.Services.AddGetEcoHarmonogramQuery();
@@ -19,6 +26,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 // Queries
-app.MapGetEcoHarmonogramQuery();
+app.MapGetEcoHarmonogramQuery()
+    .AddEndpointFilter<ApiKeyEndpointFilter>();
 
 app.Run();
