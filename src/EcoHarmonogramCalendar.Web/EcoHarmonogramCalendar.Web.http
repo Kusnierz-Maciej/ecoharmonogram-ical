@@ -1,6 +1,6 @@
 @HostAddress = http://localhost:5242
 
-GET {{HostAddress}}/calendar?apiKey=00000000-0000-0000-0000-000000000000&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4
+GET {{HostAddress}}/calendar?apiKey=00000000-0000-0000-0000-000000000000&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI
 Accept: application/json
 
 ###
