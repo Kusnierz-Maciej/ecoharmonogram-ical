@@ -1,4 +1,5 @@
 using EcoHarmonogramApiClient;
+using EcoHarmonogramCalendar.Web.Cache;
 using EcoHarmonogramCalendar.Web.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 using EcoHarmonogramCalendar.Web.Security;
 
@@ -12,6 +13,10 @@ builder.Services.AddEcoHarmonogramApiClient();
 // Security
 builder.Services.Configure<SecuritySettings>(builder.Configuration.GetSection("Security"));
 builder.Services.AddTransient<ApiKeyEndpointFilter>();
+
+// Cache
+builder.Services.Configure<CacheSettings>(builder.Configuration.GetSection("Cache"));
+builder.Services.AddSingleton<ICacheDurationResolver, CacheDurationResolver>();
 
 // Queries
 builder.Services.AddGetEcoHarmonogramQuery();

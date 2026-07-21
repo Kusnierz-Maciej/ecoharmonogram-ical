@@ -1,0 +1,12 @@
+namespace EcoHarmonogramCalendar.Web.Cache;
+
+public class CacheDurationEntry
+{
+    public string Prefix { get; init; } = string.Empty;
+    public TimeSpan Duration { get; init; }
+}
+
+public class CacheSettings
+{
+    public List<CacheDurationEntry> Durations { get; init; } = [];
+}

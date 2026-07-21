@@ -1,10 +1,12 @@
 using EcoHarmonogramApiClient;
+using EcoHarmonogramCalendar.Web.Cache;
 using FluentValidation;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
 using Ical.Net.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace EcoHarmonogramCalendar.Web.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 
@@ -57,6 +59,7 @@ internal static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddGetEcoHarmonogramQuery(this IServiceCollection services)
     {
+        services.AddMemoryCache();
         services.AddTransient<Handler>();
         services.AddTransient<IValidator<Request>, RequestValidator>();
         return services;
@@ -71,16 +74,21 @@ internal static class ServiceCollectionExtensions
 internal class Handler
 {
     private static readonly StringComparer CultureIgnoreCase = StringComparer.CurrentCultureIgnoreCase;
+    private static readonly TimeSpan DefaultCacheDuration = TimeSpan.FromHours(24);
 
     private readonly ILogger<Handler> _logger;
     private readonly IValidator<Request> _validator;
     private readonly IEcoHarmonogramApi _api;
+    private readonly IMemoryCache _cache;
+    private readonly ICacheDurationResolver _cacheDurationResolver;
 
-    public Handler(ILogger<Handler> logger, IValidator<Request> validator, IEcoHarmonogramApi api)
+    public Handler(ILogger<Handler> logger, IValidator<Request> validator, IEcoHarmonogramApi api, IMemoryCache cache, ICacheDurationResolver cacheDurationResolver)
     {
         _logger = logger;
         _validator = validator;
         _api = api;
+        _cache = cache;
+        _cacheDurationResolver = cacheDurationResolver;
     }
 
     public async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> Handle(
@@ -89,6 +97,17 @@ internal class Handler
         var validationResult = await _validator.ValidateAsync(request, cancellationToken);
         if (!validationResult.IsValid)
             return TypedResults.ValidationProblem(validationResult.ToDictionary());
+
+        var cacheKey = $"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:{request.Exclude}".ToLowerInvariant();
+
+        if (_cache.TryGetValue(cacheKey, out string? cached) && cached is not null)
+        {
+            _logger.LogInformation("Cache hit for key '{CacheKey}'", cacheKey);
+            return TypedResults.File(
+                System.Text.Encoding.UTF8.GetBytes(cached),
+                contentType: "text/calendar; charset=utf-8",
+                fileDownloadName: "ecoharmonogram.ics");
+        }
 
         // Step 1: Find town
         var townsResponse = await _api.GetTownsAsync(
@@ -197,6 +216,10 @@ internal class Handler
             _logger.LogError("iCalendar serialization returned null for '{StreetName} {HouseNumber}'", request.StreetName, request.HouseNumber);
             return Problem(StatusCodes.Status500InternalServerError, "Failed to serialize calendar.");
         }
+
+        var cacheDuration = _cacheDurationResolver.Resolve(cacheKey, DefaultCacheDuration);
+        _cache.Set(cacheKey, icalContent, cacheDuration);
+        _logger.LogInformation("Cache set for key '{CacheKey}' (expires in {Duration})", cacheKey, cacheDuration);
 
         return TypedResults.File(
             System.Text.Encoding.UTF8.GetBytes(icalContent),
