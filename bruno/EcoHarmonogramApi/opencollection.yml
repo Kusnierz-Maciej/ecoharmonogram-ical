@@ -17,7 +17,7 @@ config:
 request:
   variables:
     - name: BaseUrl
-      value: https://ecoharmonogram.pl/api/api.php
+      value: https://www.ecoharmonogram.pl/api/api.php
 bundled: false
 extensions:
   bruno:
