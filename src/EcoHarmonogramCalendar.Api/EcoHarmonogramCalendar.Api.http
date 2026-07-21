@@ -1,3 +1,4 @@
+### Get Home
 GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI
 Accept: application/json
 
