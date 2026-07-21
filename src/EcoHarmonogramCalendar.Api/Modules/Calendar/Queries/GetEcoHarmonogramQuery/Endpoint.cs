@@ -93,7 +93,9 @@ internal class Endpoint
     {
         var calendar = new Ical.Net.Calendar();
         calendar.AddTimeZone(new VTimeZone(PolishTimeZone));
-        calendar.Name = calendarName;
+        // RFC 7986 NAME + widely-supported X-WR-CALNAME for the display name.
+        // Do NOT use calendar.Name — that is the component name (VCALENDAR), not a property.
+        calendar.AddProperty("NAME", calendarName);
         calendar.AddProperty("X-WR-CALNAME", calendarName);
 
         foreach (var entry in entries)
