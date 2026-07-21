@@ -2,29 +2,39 @@
 
 ## Building and deploying to Synology NAS
 
-Run all commands from the **repository root**.
+The image is built directly by the .NET SDK (`Microsoft.NET.Build.Containers`) — no Dockerfile. Container settings (base image, repository, tags) live in the `.csproj`.
+
+Run all commands from the `src/` directory:
+
+```bash
+cd src
+```
 
 ### 1. Build the image
 
-Replace `v1.0.0` with the actual version:
+Bump `<ContainerImageTags>` in `EcoHarmonogramCalendar.Api.csproj` for a new version, then:
 
 ```bash
-docker build -f src/EcoHarmonogramCalendar.Api/Dockerfile \
-             -t ecoharmonogram-calendar:latest \
-             -t ecoharmonogram-calendar:v1.0.0 .
+dotnet publish EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj \
+  -c Release \
+  -r linux-x64 \
+  --no-self-contained \
+  /t:PublishContainer
 ```
+
+This produces a single-arch `linux/amd64` image tagged `latest` and the version from the csproj.
 
 ### 2. Export to file
 
 ```bash
-mkdir -p bin
-docker save ecoharmonogram-calendar:latest | gzip > ./bin/ecoharmonogram-calendar.tar.gz
+mkdir -p ../bin
+docker save ecoharmonogram-calendar:latest ecoharmonogram-calendar:v1.0.0 | gzip > ../bin/ecoharmonogram-calendar.tar.gz
 ```
 
 ### 3. Copy to Synology
 
 ```bash
-scp ./bin/ecoharmonogram-calendar.tar.gz user@synology:/path/to/destination/
+scp ../bin/ecoharmonogram-calendar.tar.gz user@synology:/path/to/destination/
 ```
 
 ### 4. Remove local image
@@ -35,4 +45,4 @@ docker rmi ecoharmonogram-calendar:latest ecoharmonogram-calendar:v1.0.0
 
 ---
 
-See `src/EcoHarmonogramCalendar.Api/docker/` for deployment instructions on the Synology.
+See `EcoHarmonogramCalendar.Api/docker/` for deployment instructions on the Synology.

@@ -5,8 +5,14 @@
         <ImplicitUsings>enable</ImplicitUsings>
     </PropertyGroup>
 
+    <PropertyGroup>
+        <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine</ContainerBaseImage>
+        <ContainerRepository>ecoharmonogram-calendar</ContainerRepository>
+        <ContainerImageTags>v1.0.0;latest</ContainerImageTags>
+    </PropertyGroup>
+
     <ItemGroup>
-        <PackageReference Include="FluentValidation.AspNetCore" />
+        <PackageReference Include="FluentValidation" />
         <PackageReference Include="Ical.Net" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
         <PackageReference Include="Microsoft.Extensions.Caching.Memory" />

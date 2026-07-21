@@ -86,16 +86,22 @@ internal class Endpoint
             fileDownloadName: ICalendarFileName);
     }
 
+    private const string PolishTimeZone = "Europe/Warsaw";
+
     private static string? BuildCalendar(List<ScheduleEntry> entries, string location)
     {
         var calendar = new Ical.Net.Calendar();
+        calendar.AddTimeZone(new VTimeZone(PolishTimeZone));
+
         foreach (var entry in entries)
         {
+            var end = entry.Date.AddDays(1);
             calendar.Events.Add(new CalendarEvent
             {
                 Summary = entry.Title,
                 Location = location,
                 Start = new CalDateTime(entry.Date.Year, entry.Date.Month, entry.Date.Day),
+                End = new CalDateTime(end.Year, end.Month, end.Day),
             });
         }
         return new CalendarSerializer().SerializeToString(calendar);
