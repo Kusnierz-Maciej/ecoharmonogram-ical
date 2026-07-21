@@ -73,7 +73,8 @@ internal class Endpoint
         QueryResult.Success success, Request request, string cacheKey, IControlledMemoryCache cache)
     {
         var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
-        var icalContent = BuildCalendar(success.Entries, location);
+        var calendarName = $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
+        var icalContent = BuildCalendar(success.Entries, location, calendarName);
 
         if (icalContent is null)
             return TypedResults.Problem(detail: "Failed to serialize calendar.", statusCode: StatusCodes.Status500InternalServerError);
@@ -88,10 +89,12 @@ internal class Endpoint
 
     private const string PolishTimeZone = "Europe/Warsaw";
 
-    private static string? BuildCalendar(List<ScheduleEntry> entries, string location)
+    private static string? BuildCalendar(List<ScheduleEntry> entries, string location, string calendarName)
     {
         var calendar = new Ical.Net.Calendar();
         calendar.AddTimeZone(new VTimeZone(PolishTimeZone));
+        calendar.Name = calendarName;
+        calendar.AddProperty("X-WR-CALNAME", calendarName);
 
         foreach (var entry in entries)
         {
