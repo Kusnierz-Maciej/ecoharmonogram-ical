@@ -2,10 +2,10 @@ namespace EcoHarmonogramApiClient.Models.GetSchedules;
 
 public class ScheduleDescription
 {
-    public string Id { get; init; } = string.Empty;
+    public int Id { get; init; }
     public string Name { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
-    public string TypeId { get; init; } = string.Empty;
+    public int TypeId { get; init; }
     public string Color { get; init; } = string.Empty;
     public string NotificationType { get; init; } = string.Empty;
     public string NotificationText { get; init; } = string.Empty;

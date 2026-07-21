@@ -5,10 +5,10 @@ namespace EcoHarmonogramApiClient.Models.GetStreets;
 public class GetStreetsRequest
 {
     [AliasAs("townId")]
-    public string TownId { get; init; } = string.Empty;
+    public int TownId { get; init; }
 
     [AliasAs("schedulePeriodId")]
-    public string SchedulePeriodId { get; init; } = string.Empty;
+    public int SchedulePeriodId { get; init; }
 
     [AliasAs("streetName")]
     public string StreetName { get; init; } = string.Empty;

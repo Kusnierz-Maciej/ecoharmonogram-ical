@@ -5,8 +5,8 @@ namespace EcoHarmonogramApiClient.Models.GetSchedules;
 public class GetSchedulesRequest
 {
     [AliasAs("streetId")]
-    public string StreetId { get; init; } = string.Empty;
+    public int StreetId { get; init; }
 
     [AliasAs("schedulePeriodId")]
-    public string SchedulePeriodId { get; init; } = string.Empty;
+    public int SchedulePeriodId { get; init; }
 }

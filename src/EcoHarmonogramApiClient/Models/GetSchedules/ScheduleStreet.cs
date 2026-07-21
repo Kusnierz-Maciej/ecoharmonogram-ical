@@ -2,7 +2,7 @@ namespace EcoHarmonogramApiClient.Models.GetSchedules;
 
 public class ScheduleStreet
 {
-    public string Id { get; init; } = string.Empty;
+    public int Id { get; init; }
     public string Name { get; init; } = string.Empty;
     public string Region { get; init; } = string.Empty;
     public string Numbers { get; init; } = string.Empty;

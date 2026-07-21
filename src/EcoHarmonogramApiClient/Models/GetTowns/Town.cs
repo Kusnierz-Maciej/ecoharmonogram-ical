@@ -2,8 +2,8 @@ namespace EcoHarmonogramApiClient.Models.GetTowns;
 
 public class Town
 {
-    public string Id { get; init; } = string.Empty;
-    public string CommunityId { get; init; } = string.Empty;
+    public int Id { get; init; }
+    public int CommunityId { get; init; }
     public string Name { get; init; } = string.Empty;
     public string District { get; init; } = string.Empty;
     public string Province { get; init; } = string.Empty;
