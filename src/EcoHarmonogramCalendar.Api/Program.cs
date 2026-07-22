@@ -20,7 +20,7 @@ app.UseHttpLogging();
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 app.MapCalendarModule();
 
 app.Run();
