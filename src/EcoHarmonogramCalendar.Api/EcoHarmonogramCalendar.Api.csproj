@@ -26,4 +26,8 @@
     <ItemGroup>
         <ProjectReference Include="..\EcoHarmonogramApiClient\EcoHarmonogramApiClient.csproj" />
     </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="EcoHarmonogramCalendar.Api.Tests" />
+    </ItemGroup>
 </Project>
