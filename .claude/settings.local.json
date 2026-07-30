@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:devblogs.microsoft.com)",
+      "Bash(docker build *)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet run *)"
+    ]
+  }
+}
