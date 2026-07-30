@@ -46,6 +46,7 @@ internal class Endpoint
                     [AsParameters] Request request,
                     CancellationToken cancellationToken) =>
                 {
+                    // Try getting cached result.
                     var cacheKey = $"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:{request.Exclude}".ToLowerInvariant();
 
                     if (cache.TryGetValue(cacheKey, out string? cachedIcal) && cachedIcal is not null)
@@ -54,11 +55,28 @@ internal class Endpoint
                             contentType: ICalendarContentType,
                             fileDownloadName: ICalendarFileName);
 
+                    // If not cached, handle the request.
                     var result = await handler.Handle(request, cancellationToken);
+
+                    if (result is QueryResult.Success success)
+                    {
+                        var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
+                        var calendarName = $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
+                        var icalContent = BuildCalendar(success.Entries, location, calendarName);
+
+                        if (icalContent is null)
+                            return TypedResults.Problem(detail: "Failed to serialize calendar.", statusCode: StatusCodes.Status500InternalServerError);
+
+                        cache.Set(cacheKey, icalContent);
+
+                        return TypedResults.File(
+                            System.Text.Encoding.UTF8.GetBytes(icalContent),
+                            contentType: ICalendarContentType,
+                            fileDownloadName: ICalendarFileName);
+                    }
 
                     return result switch
                     {
-                        QueryResult.Success success => BuildIcalResponse(success, request, cacheKey, cache),
                         QueryResult.ValidationFailed failed => TypedResults.ValidationProblem(failed.Errors),
                         QueryResult.NotFound notFound => TypedResults.Problem(detail: notFound.Message, statusCode: StatusCodes.Status400BadRequest),
                         QueryResult.Error error => TypedResults.Problem(detail: error.Message, statusCode: StatusCodes.Status500InternalServerError),
@@ -68,24 +86,6 @@ internal class Endpoint
             .WithTags("Calendar")
             .WithName("GetEcoHarmonogram")
             .WithDescription("Returns the eco harmonogram collection calendar for a given address in iCalendar format.");
-
-    private static Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem> BuildIcalResponse(
-        QueryResult.Success success, Request request, string cacheKey, IControlledMemoryCache cache)
-    {
-        var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
-        var calendarName = $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
-        var icalContent = BuildCalendar(success.Entries, location, calendarName);
-
-        if (icalContent is null)
-            return TypedResults.Problem(detail: "Failed to serialize calendar.", statusCode: StatusCodes.Status500InternalServerError);
-
-        cache.Set(cacheKey, icalContent);
-
-        return TypedResults.File(
-            System.Text.Encoding.UTF8.GetBytes(icalContent),
-            contentType: ICalendarContentType,
-            fileDownloadName: ICalendarFileName);
-    }
 
     private const string PolishTimeZone = "Europe/Warsaw";
 
