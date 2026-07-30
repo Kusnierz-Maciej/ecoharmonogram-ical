@@ -23,4 +23,7 @@ if (app.Environment.IsDevelopment())
 //app.UseHttpsRedirection();
 app.MapCalendarModule();
 
+var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+app.Logger.LogInformation("EcoHarmonogramCalendar.Api v{Version} starting", version);
+
 app.Run();
