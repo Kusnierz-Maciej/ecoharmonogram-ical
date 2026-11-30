@@ -79,7 +79,7 @@ scraper): the same lines would arrive twice.
 | Tag | Value |
 |---|---|
 | `eco.client` | client id (hashed `apiKey`) |
-| `eco.town`, `eco.street`, `eco.house_number`, `eco.district`, `eco.side`, `eco.exclude` | the request's address, choices and filter |
+| `eco.town`, `eco.street`, `eco.house_number`, `eco.district`, `eco.side`, `eco.exclude`, `eco.name` | the request's address, choices, filter and calendar name |
 | `eco.town_id`, `eco.period_id`, `eco.street_id` | what the lookup resolved (cache miss only) |
 | `eco.results.count` | calendar entries returned |
 | `eco.cache` | `hit` / `miss` |

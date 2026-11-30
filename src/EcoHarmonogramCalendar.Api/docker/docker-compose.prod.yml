@@ -18,6 +18,9 @@ services:
       # 8 matches logs from older versions; a longer id starts with the shorter one.
       #- Security__ClientIdLength=8
 
+      # Calendar — longest accepted name= (the calendar's display name), 1–1000 characters.
+      #- Calendar__MaxNameLength=100
+
       # Cache — format d.hh:mm:ss; one day is 1.00:00:00 ("24:00:00" would mean 24 DAYS; max 7 days, checked at start).
       #- Cache__DefaultDuration=1.00:00:00
       #- Cache__Durations__0__Prefix=calendar

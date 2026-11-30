@@ -51,8 +51,19 @@ public class PipelineTests
             });
         });
 
-    private static string CalendarUrl(string town = Town, string? apiKey = Key) =>
-        $"/calendar?{(apiKey is null ? "" : $"apiKey={apiKey}&")}townName={Uri.EscapeDataString(town)}&streetName={Street}&houseNumber=1";
+    private static string CalendarUrl(string town = Town, string? apiKey = Key, string? name = null) =>
+        $"/calendar?{(apiKey is null ? "" : $"apiKey={apiKey}&")}townName={Uri.EscapeDataString(town)}&streetName={Street}&houseNumber=1" +
+        (name is null ? "" : $"&name={Uri.EscapeDataString(name)}");
+
+    /// <summary>The calendar's NAME and X-WR-CALNAME values, unfolded and unescaped (RFC 5545 text).</summary>
+    private static async Task<(string Name, string WrCalName)> CalendarNames(HttpResponseMessage response)
+    {
+        var ical = (await response.Content.ReadAsStringAsync()).Replace("\r\n ", "").Replace("\r\n\t", "");
+        var lines = ical.Split("\r\n");
+        string Value(string property) => lines.Single(l => l.StartsWith(property + ":"))[(property.Length + 1)..]
+            .Replace("\\,", ",").Replace("\\;", ";").Replace("\\\\", "\\");
+        return (Value("NAME"), Value("X-WR-CALNAME"));
+    }
 
     private void ConfigureHappyPath()
     {
@@ -92,6 +103,64 @@ public class PipelineTests
         await Assert.That(logs.Any(l => l.Message.StartsWith($"Calendar {Town} / {Street} 1: 2 entries, cache miss")
                                         && l.Scopes.Contains($"Client:{clientId}"))).IsTrue();
     }
+
+    [Test]
+    public async Task Without_name_the_calendar_is_named_after_the_address()
+    {
+        ConfigureHappyPath();
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(await CalendarNames(response))
+            .IsEqualTo(($"Harmonogram odpadów – {Street} 1, {Town}", $"Harmonogram odpadów – {Street} 1, {Town}"));
+    }
+
+    [Test]
+    public async Task Name_replaces_the_calendar_name_as_written()
+    {
+        ConfigureHappyPath();
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl(name: "  Śmieci, bez BIO; dom  "));
+
+        await Assert.That(await CalendarNames(response)).IsEqualTo(("Śmieci, bez BIO; dom", "Śmieci, bez BIO; dom"));
+    }
+
+    [Test]
+    public async Task Each_name_gets_its_own_cache_entry_and_keeps_its_case()
+    {
+        ConfigureHappyPath();
+        using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var names = new[] { "Bio", "bio", "Bio" };
+        var received = new List<string>();
+        foreach (var name in names)
+            received.Add((await CalendarNames(await client.GetAsync(CalendarUrl(name: name)))).Name);
+        var unnamed = (await CalendarNames(await client.GetAsync(CalendarUrl()))).Name;
+
+        await Assert.That(received).IsEquivalentTo(names, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(unnamed).StartsWith("Harmonogram odpadów");
+        // "Bio", "bio" and no name are three cache entries; the second "Bio" is a hit.
+        await _api.Received(3).GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Name_limit_comes_from_configuration()
+    {
+        ConfigureHappyPath();
+        using var factory = CreateFactory().WithWebHostBuilder(web => web.UseSetting("Calendar:MaxNameLength", "5"));
+        var client = factory.CreateClient();
+
+        await Assert.That((await client.GetAsync(CalendarUrl(name: "12345"))).StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That((await client.GetAsync(CalendarUrl(name: "123456"))).StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Name_with_a_line_break_is_400() =>
+        await Assert.That((await CreateFactory().CreateClient().GetAsync(CalendarUrl(name: "a\nb"))).StatusCode)
+            .IsEqualTo(HttpStatusCode.BadRequest);
 
     [Test]
     public async Task Missing_apiKey_is_401() =>

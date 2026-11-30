@@ -4,8 +4,10 @@ using EcoHarmonogramApiClient.Models.GetSchedulePeriods;
 using EcoHarmonogramApiClient.Models.GetSchedules;
 using EcoHarmonogramApiClient.Models.GetStreets;
 using EcoHarmonogramApiClient.Models.GetTowns;
+using EcoHarmonogramCalendar.Api.Modules.Calendar;
 using EcoHarmonogramCalendar.Api.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace EcoHarmonogramCalendar.Api.Tests;
@@ -29,7 +31,7 @@ public class HandlerTests
     private readonly IEcoHarmonogramApi _api = Substitute.For<IEcoHarmonogramApi>();
 
     private Handler CreateHandler() =>
-        new(NullLogger<Handler>.Instance, new RequestValidator(), _api);
+        new(NullLogger<Handler>.Instance, new RequestValidator(Options.Create(new CalendarSettings())), _api);
 
     private static Request ValidRequest(string? exclude = null) => new()
     {
@@ -87,6 +89,38 @@ public class HandlerTests
         await Assert.That(failed!.Errors).ContainsKey(nameof(Request.TownName));
         await Assert.That(failed.Errors).ContainsKey(nameof(Request.StreetName));
         await Assert.That(failed.Errors).ContainsKey(nameof(Request.HouseNumber));
+    }
+
+    [Test]
+    [Arguments("line\nbreak")]
+    [Arguments("tab\there")]
+    public async Task Name_with_control_characters_fails_validation_before_any_upstream_call(string name)
+    {
+        var result = await CreateHandler().Handle(ValidRequest() with { Name = name });
+
+        var failed = await Assert.That(result).IsTypeOf<QueryResult.ValidationFailed>();
+        await Assert.That(failed!.Errors).ContainsKey(nameof(Request.Name));
+        await Assert.That(_api.ReceivedCalls()).IsEmpty();
+    }
+
+    [Test]
+    [Arguments(null, 101, false)] // default limit: 100
+    [Arguments(null, 100, true)]
+    [Arguments(10, 11, false)]
+    [Arguments(10, 10, true)]
+    public async Task Name_length_is_limited_by_Calendar_MaxNameLength(int? configured, int length, bool accepted)
+    {
+        ConfigureHappyPath();
+        var settings = configured is { } max ? new CalendarSettings { MaxNameLength = max } : new CalendarSettings();
+        var handler = new Handler(NullLogger<Handler>.Instance, new RequestValidator(Options.Create(settings)), _api);
+
+        var result = await handler.Handle(ValidRequest() with { Name = new string('a', length) });
+
+        if (accepted)
+            await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        else
+            await Assert.That((await Assert.That(result).IsTypeOf<QueryResult.ValidationFailed>())!.Errors)
+                .ContainsKey(nameof(Request.Name));
     }
 
     [Test]
@@ -251,7 +285,7 @@ public class HandlerTests
                     new SchedulePeriod { Id = 2, StartDate = "2027-01-01", EndDate = "2027-12-31", ChangeDate = "2026-11-01 00:00:00" }
                 ]
             });
-        var handler = new Handler(NullLogger<Handler>.Instance, new RequestValidator(), _api,
+        var handler = new Handler(NullLogger<Handler>.Instance, new RequestValidator(Options.Create(new CalendarSettings())), _api,
             new FixedTime(new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.Zero)));
 
         await handler.Handle(ValidRequest());

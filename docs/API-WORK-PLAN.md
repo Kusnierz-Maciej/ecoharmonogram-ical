@@ -164,8 +164,9 @@ URL step by step, every choice filled from the backend so nothing is typed blind
    `sides` to pick from (fills `side=`).
 4. **Waste types**: checkboxes from the schedule's `scheduleDescription` names; unticked ones go to `exclude=` as
    `NameKey`s. A preview of the next collection dates.
-5. **The URL**: copy button, plus `webcal://` and Google Calendar subscribe links, with the key from step 0 as
-   `apiKey=`.
+5. **The URL**: an optional calendar name (`name=`, default left to the API; worth filling when the same address is
+   subscribed with different exclusions), copy button, plus `webcal://` and Google Calendar subscribe links, with the
+   key from step 0 as `apiKey=`.
 
 Backend needs: small JSON endpoints wrapping the existing client (`/lookup/check`, `/lookup/towns`,
 `/lookup/streets`, `/lookup/address` → sides and waste types), behind the same API key (header or query), the cache and the outbound rate limit (a

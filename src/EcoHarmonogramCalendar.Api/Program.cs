@@ -10,7 +10,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddEcoHarmonogramApiClient();
 builder.Services.AddTransient<ApiKeyEndpointFilter>();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddCalendarModule();
+builder.Services.AddCalendarModule(builder.Configuration);
 builder.AddObservability(); // last: wraps every logging provider with apiKey redaction
 
 var app = builder.Build();

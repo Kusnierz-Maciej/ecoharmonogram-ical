@@ -3,5 +3,5 @@ GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&s
 Accept: application/json
 
 ### Get Home - Only SEGREGOWANE
-GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI,BIO,ODPADY ZMIESZANE
+GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI,BIO,ODPADY ZMIESZANE&name=Dom – tylko segregowane
 Accept: application/json

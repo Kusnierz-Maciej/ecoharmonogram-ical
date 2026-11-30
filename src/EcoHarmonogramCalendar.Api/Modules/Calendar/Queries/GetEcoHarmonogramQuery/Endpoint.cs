@@ -40,6 +40,15 @@ internal record Request
     /// </summary>
     [FromQuery]
     public string? Exclude { get; init; }
+
+    /// <summary>
+    /// Optional: the calendar's display name (<c>NAME</c> / <c>X-WR-CALNAME</c>) in place of the default
+    /// "Harmonogram odpadów – {street} {number}, {town}", so calendars for one address with different exclusions can
+    /// be told apart. Used as written (trimmed); blank means the default. At most <c>Calendar:MaxNameLength</c>
+    /// characters (default 100), no control characters.
+    /// </summary>
+    [FromQuery]
+    public string? Name { get; init; }
 }
 
 internal record ScheduleEntry(DateOnly Date, string Title);
@@ -73,9 +82,14 @@ internal class Endpoint
                     EcoTelemetry.Tag(EcoTelemetry.Tags.Exclude, request.Exclude);
                     EcoTelemetry.Tag(EcoTelemetry.Tags.District, request.District);
                     EcoTelemetry.Tag(EcoTelemetry.Tags.Side, request.Side);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Name, request.Name);
 
+                    // Every parameter that changes the calendar is in the key (apiKey is checked before this). The
+                    // name keeps its case: "Bio" and "bio" are different names, so they must not share an entry.
+                    var customName = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name.Trim();
                     var cacheKey = ($"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:" +
-                                    $"{NameKey.Of(request.District)}:{NameKey.Of(request.Side)}:{request.Exclude}").ToLowerInvariant();
+                                    $"{NameKey.Of(request.District)}:{NameKey.Of(request.Side)}:{request.Exclude}").ToLowerInvariant() +
+                                   $":{customName}";
 
                     // One upstream round per cold key: concurrent requests for the same address wait for the first.
                     // A failed lookup returns null (not cached) and leaves its result in `failure`.
@@ -90,7 +104,7 @@ internal class Endpoint
                         }
 
                         var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
-                        var calendarName = $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
+                        var calendarName = customName ?? $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
 
                         string? icalContent;
                         using (EcoTelemetry.Phase(EcoTelemetry.Phases.BuildCalendar))

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using EcoHarmonogramCalendar.Api.Infrastructure.Cache;
 using EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
+using EcoHarmonogramCalendar.Api.Modules.Calendar;
 using Microsoft.Extensions.Configuration;
 
 namespace EcoHarmonogramCalendar.Api.Tests;
@@ -64,6 +65,25 @@ public class SettingsTests
         {
             Durations = [new CacheDurationEntry { Prefix = "", Duration = TimeSpan.FromHours(1) }],
         }).Failed).IsTrue();
+
+    [Test]
+    public async Task Shipped_calendar_name_limit_is_100()
+    {
+        var calendar = Shipped().GetSection(CalendarSettings.Section).Get<CalendarSettings>()!;
+
+        await Assert.That(calendar.MaxNameLength).IsEqualTo(100);
+        await Assert.That(new CalendarSettingsValidator().Validate(null, calendar).Succeeded).IsTrue();
+    }
+
+    [Test]
+    [Arguments(0, false)]
+    [Arguments(-1, false)]
+    [Arguments(1, true)]
+    [Arguments(1000, true)]
+    [Arguments(1001, false)]
+    public async Task Calendar_name_limit_validation(int maxNameLength, bool valid) =>
+        await Assert.That(new CalendarSettingsValidator()
+            .Validate(null, new CalendarSettings { MaxNameLength = maxNameLength }).Succeeded).IsEqualTo(valid);
 
     [Test]
     [Arguments(false, null, true)]

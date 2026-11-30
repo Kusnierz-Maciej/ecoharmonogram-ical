@@ -5,7 +5,9 @@ using EcoHarmonogramApiClient.Models.GetSchedules;
 using EcoHarmonogramApiClient.Models.GetStreets;
 using EcoHarmonogramApiClient.Models.GetTowns;
 using EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
+using EcoHarmonogramCalendar.Api.Modules.Calendar;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 
 namespace EcoHarmonogramCalendar.Api.Modules.Calendar.Queries.GetEcoHarmonogramQuery;
 
@@ -314,10 +316,14 @@ internal static class PolishClock
 
 internal class RequestValidator : AbstractValidator<Request>
 {
-    public RequestValidator()
+    public RequestValidator(IOptions<CalendarSettings> settings)
     {
         RuleFor(x => x.TownName).NotEmpty();
         RuleFor(x => x.StreetName).NotEmpty();
         RuleFor(x => x.HouseNumber).NotEmpty();
+        RuleFor(x => x.Name)
+            .MaximumLength(settings.Value.MaxNameLength)
+            .Must(name => name is null || !name.Any(char.IsControl))
+            .WithMessage("'Name' must not contain control characters (such as line breaks).");
     }
 }

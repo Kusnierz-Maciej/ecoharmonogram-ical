@@ -16,6 +16,7 @@ Invalid values stop the app at start with a readable message (exit code ≠ 0) i
 |---|---|---|
 | `Security__ApiKeys__N` | — (none) | Allowed `apiKey` GUIDs. None configured = no authentication. Keep them in `.env`. |
 | `Security__ClientIdLength` | `8` | Length (4–64) of the client id written to logs and spans instead of the key: the first N hex chars of the key's SHA-256. `8` matches logs since v1.1.1; a longer id starts with the shorter one. |
+| `Calendar__MaxNameLength` | `100` | Longest accepted `name=` (the calendar's display name), 1–1000 characters; longer is a `400`. |
 | `Cache__DefaultDuration` | `1.00:00:00` | Cache lifetime for keys no prefix entry matches. |
 | `Cache__Durations__N__Prefix` / `__Duration` | `calendar` / `1.00:00:00` | Per-prefix cache lifetime; the first matching prefix wins. |
 | `RateLimit__TokenLimit` | `15` | Outbound limit on ecoharmonogram.pl calls: burst size (1–1000). |
@@ -49,7 +50,7 @@ One uncached `/calendar` request makes 4 calls in a row (`getTowns`, `getSchedul
 | One cold address | 4, within about a second |
 | One person subscribing to 2–3 addresses at once | 8–12: the realistic peak |
 | Two requests for the same cold address at the same moment | 4: the second waits for the first and reads the cache |
-| Same address with a different `exclude=` or letter case | 4 each: those are separate cache keys |
+| Same address with a different `exclude=`, `name=` or letter case | 4 each: those are separate cache keys (every parameter that changes the calendar is in the key; `name=` keeps its case) |
 
 Calendar apps refresh subscriptions every few hours (Google about every 8–24 h, Apple 5 min to 1 week, user
 setting); with the one-day cache the usual load is one 4-call burst per address per day. A burst of 15 covers about

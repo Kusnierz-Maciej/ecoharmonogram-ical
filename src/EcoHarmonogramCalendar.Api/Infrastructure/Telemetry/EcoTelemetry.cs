@@ -26,6 +26,7 @@ public static class EcoTelemetry
         public const string Exclude = "eco.exclude";
         public const string District = "eco.district";
         public const string Side = "eco.side";
+        public const string Name = "eco.name";
         public const string TownId = "eco.town_id";
         public const string PeriodId = "eco.period_id";
         public const string StreetId = "eco.street_id";
