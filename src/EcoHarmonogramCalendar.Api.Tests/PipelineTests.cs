@@ -117,6 +117,24 @@ public class PipelineTests
     }
 
     [Test]
+    public async Task Default_name_and_location_use_the_official_spelling_not_the_typed_one()
+    {
+        ConfigureHappyPath();
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [new Town { Id = 1, Name = "Tarnowskie Góry" }] });
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = 3, Name = "Rynek" }] });
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(
+            $"/calendar?apiKey={Key}&townName=Tarnowskie+Gory&streetName=rynek&houseNumber=4");
+
+        await Assert.That((await CalendarNames(response)).Name).IsEqualTo("Harmonogram odpadów – Rynek 4, Tarnowskie Góry");
+        var ical = (await response.Content.ReadAsStringAsync()).Replace("\r\n ", "");
+        await Assert.That(ical).Contains("LOCATION:Rynek 4\\, Tarnowskie Góry\\, Poland");
+    }
+
+    [Test]
     public async Task Name_replaces_the_calendar_name_as_written()
     {
         ConfigureHappyPath();

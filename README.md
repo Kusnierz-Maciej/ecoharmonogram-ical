@@ -13,7 +13,7 @@ GET /calendar?townName=…&streetName=…&houseNumber=…[&district=…][&side=�
 | `district` | only when the answer asks for it | the gmina, for towns sharing a name (578 do, e.g. Dąbrowa): `district=srem` |
 | `side` | only when the answer asks for it | the property type when an address has several with different schedules (the whole name: `firmy`, `bloki`, `nieruchomosci_zamieszkale`). Ignored when there is nothing to choose |
 | `exclude` | no | comma-separated whole waste-type names to leave out: `exclude=termin_platnosci,bio,odpady_zmieszane` |
-| `name` | no | the calendar's display name instead of the default `Harmonogram odpadów – {street} {number}, {town}`, up to 100 characters by default (`Calendar__MaxNameLength`, see [Configuration](docs/CONFIGURATION.md)), no line breaks: tells apart calendars for one address with different `exclude=` |
+| `name` | no | the calendar's display name instead of the default `Harmonogram odpadów – {street} {number}, {town}` (street and town as ecoharmonogram.pl spells them, whatever the URL's spelling), up to 100 characters by default (`Calendar__MaxNameLength`, see [Configuration](docs/CONFIGURATION.md)), no line breaks: tells apart calendars for one address with different `exclude=` |
 | `apiKey` | when keys are configured | see [Configuration](docs/CONFIGURATION.md) |
 
 In `district`, `side` and `exclude` names are compared whole, ignoring case, Polish characters, spaces and punctuation

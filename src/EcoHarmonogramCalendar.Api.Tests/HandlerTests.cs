@@ -329,6 +329,36 @@ public class HandlerTests
     }
 
     [Test]
+    public async Task Success_carries_the_official_town_and_street_spelling_not_the_typed_one()
+    {
+        ConfigureHappyPath();
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [new Town { Id = TownId, Name = "Tarnowskie Góry" }] });
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = StreetId, Name = "Rynek" }] });
+
+        var result = await CreateHandler().Handle(ValidRequest() with { TownName = "tarnowskie gory", StreetName = "rynek" });
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.TownName).IsEqualTo("Tarnowskie Góry");
+        await Assert.That(success.StreetName).IsEqualTo("Rynek");
+    }
+
+    [Test]
+    public async Task Street_without_a_name_keeps_the_typed_street_name()
+    {
+        // A village without named streets: getStreets ignores the street name, its entry may carry none.
+        ConfigureHappyPath();
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = StreetId, Name = "" }] });
+
+        var result = await CreateHandler().Handle(ValidRequest() with { StreetName = "Wiejska" });
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.StreetName).IsEqualTo("Wiejska");
+    }
+
+    [Test]
     public async Task Exact_town_name_wins_over_a_diacritics_only_match()
     {
         ConfigureHappyPath();

@@ -43,9 +43,9 @@ internal record Request
 
     /// <summary>
     /// Optional: the calendar's display name (<c>NAME</c> / <c>X-WR-CALNAME</c>) in place of the default
-    /// "Harmonogram odpadów – {street} {number}, {town}", so calendars for one address with different exclusions can
-    /// be told apart. Used as written (trimmed); blank means the default. At most <c>Calendar:MaxNameLength</c>
-    /// characters (default 100), no control characters.
+    /// "Harmonogram odpadów – {street} {number}, {town}" (street and town in ecoharmonogram.pl's spelling), so
+    /// calendars for one address with different exclusions can be told apart. Used as written (trimmed); blank means
+    /// the default. At most <c>Calendar:MaxNameLength</c> characters (default 100), no control characters.
     /// </summary>
     [FromQuery]
     public string? Name { get; init; }
@@ -55,7 +55,10 @@ internal record ScheduleEntry(DateOnly Date, string Title);
 
 internal abstract record QueryResult
 {
-    internal record Success(List<ScheduleEntry> Entries) : QueryResult;
+    /// <param name="TownName">The town as ecoharmonogram.pl spells it ("Tarnowskie Góry" for "Tarnowskie Gory").</param>
+    /// <param name="StreetName">The street as ecoharmonogram.pl spells it ("Rynek" for "rynek"); the request's
+    /// text when the API gives none.</param>
+    internal record Success(List<ScheduleEntry> Entries, string TownName, string StreetName) : QueryResult;
     internal record ValidationFailed(IDictionary<string, string[]> Errors) : QueryResult;
     internal record NotFound(string Message) : QueryResult;
     internal record Error(string Message) : QueryResult;
@@ -103,8 +106,10 @@ internal class Endpoint
                             return null;
                         }
 
-                        var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
-                        var calendarName = customName ?? $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
+                        // The address as ecoharmonogram.pl spells it, not as typed: "Rynek" → "Rynek".
+                        var address = $"{success.StreetName} {request.HouseNumber}, {success.TownName}";
+                        var location = $"{address}, Poland";
+                        var calendarName = customName ?? $"Harmonogram odpadów – {address}";
 
                         string? icalContent;
                         using (EcoTelemetry.Phase(EcoTelemetry.Phases.BuildCalendar))

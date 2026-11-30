@@ -158,6 +158,9 @@ to `Warmińsko-mazurskie`).
   street name). `Street.Id` used to be an `int`, so **a mistyped street name in a big town made the answer unreadable
   (502) until 2026-11-30**; now `Street.IdRaw` reads either form (`Id` = the single id or 0, `Ids` = all).
 - `townName`, `townDistrict`, `townProvince` are present when a name was given.
+- **The street name matches without case and diacritics** [2026-11-30]: `rynek` finds `Rynek`, and `name`
+  comes back in the official spelling. The calendar's default name and `LOCATION` use it (and getTowns' `name`),
+  so a URL typed without Polish characters still shows "Rynek 4, Tarnowskie Góry".
 - `groups.items` (`streetName`, `name`, `choosedStreetIds`) and `g1`–`g5`: never non-empty in our probes. Other
   clients use them to pick a sub-schedule ("street groups") [static]. Not used.
 
@@ -269,6 +272,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | getTowns with an unknown name → empty list | Handler: "No town found" | `GetTowns_unknown_name_returns_an_empty_list_not_an_error` |
 | Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today` |
 | Street name + house number → exactly one street with a single numeric id | Handler step 3 | `Street_name_and_house_number_resolve_to_exactly_one_street` |
+| Town and street typed without diacritics come back spelled officially ("rynek" → `Rynek`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
 | An unknown street name → `type` 1 with the town-wide list (comma ids readable) | Handler: "No street found"; `Street.IdRaw` | `Unknown_street_name_returns_type_1_with_the_town_wide_list` |
 | Property types come back as separate entries, each with its own `sides` | `side=`, the schedule comparison | `Property_types_come_back_as_separate_entries_with_their_sides` |
 | Towns sharing a name come back together, each with its district | `district=` | `Towns_sharing_a_name_come_back_with_their_districts` |

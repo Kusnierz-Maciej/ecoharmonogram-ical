@@ -125,7 +125,9 @@ internal class Handler
         EcoTelemetry.Tag(EcoTelemetry.Tags.ResultsCount, entries.Count);
         _logger.LogInformation("Returning {EntryCount} schedule entries for '{StreetName} {HouseNumber}'", entries.Count, request.StreetName, request.HouseNumber);
 
-        return new QueryResult.Success(entries);
+        // The official spelling for the calendar's name and location; a village's entry may carry no street name.
+        var streetName = string.IsNullOrWhiteSpace(street.Name) ? request.StreetName! : street.Name;
+        return new QueryResult.Success(entries, town.Name, streetName);
     }
 
     private sealed record TownResult(Town? Town, QueryResult? Failure);
