@@ -3,6 +3,7 @@ using EcoHarmonogramCalendar.Api.Infrastructure.Cache;
 using EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
 using EcoHarmonogramCalendar.Api.Modules.Calendar;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 
 namespace EcoHarmonogramCalendar.Api.Tests;
 
@@ -37,6 +38,19 @@ public class SettingsTests
         await Assert.That(cache.DefaultDuration).IsEqualTo(TimeSpan.FromDays(1));
         await Assert.That(cache.Durations.Single(d => d.Prefix == "calendar").Duration).IsEqualTo(TimeSpan.FromDays(1));
         await Assert.That(new CacheSettingsValidator().Validate(null, cache).Succeeded).IsTrue();
+    }
+
+    [Test]
+    public async Task Shipped_lookup_answers_are_cached_for_ten_minutes_and_calendars_still_a_day()
+    {
+        // The URL builder's lookups (town and street lists, an address's property types and waste types) use the
+        // "lookup" prefix (LookupEndpoints' cache keys); the calendar's own entries keep their day.
+        var cache = Shipped().GetSection(CacheSettings.Section).Get<CacheSettings>()!;
+        var resolver = new CacheDurationResolver(Options.Create(cache));
+
+        foreach (var key in new[] { "lookup:towns:dabrowa", "lookup:streets:testowo:", "lookup:address:testowo:testowa:1::" })
+            await Assert.That(resolver.Resolve(key, cache.DefaultDuration)).IsEqualTo(TimeSpan.FromMinutes(10));
+        await Assert.That(resolver.Resolve("calendar:testowo:testowa:1::::", cache.DefaultDuration)).IsEqualTo(TimeSpan.FromDays(1));
     }
 
     [Test]

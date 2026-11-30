@@ -17,8 +17,9 @@ Invalid values stop the app at start with a readable message (exit code ≠ 0) i
 | `Security__ApiKeys__N` | — (none) | Allowed `apiKey` GUIDs. None configured = no authentication. Keep them in `.env`. |
 | `Security__ClientIdLength` | `8` | Length (4–64) of the client id written to logs and spans instead of the key: the first N hex chars of the key's SHA-256. `8` matches logs since v1.1.1; a longer id starts with the shorter one. |
 | `Calendar__MaxNameLength` | `100` | Longest accepted `name=` (the calendar's display name), 1–1000 characters; longer is a `400`. |
+| `UrlBuilder__Enabled` | `true` | Serve the URL builder page at `/` and its `/lookup/*` endpoints (README, "URL builder page"). `false`: both are gone (404); the calendar is unaffected. |
 | `Cache__DefaultDuration` | `1.00:00:00` | Cache lifetime for keys no prefix entry matches. |
-| `Cache__Durations__N__Prefix` / `__Duration` | `calendar` / `1.00:00:00` | Per-prefix cache lifetime; the first matching prefix wins. |
+| `Cache__Durations__N__Prefix` / `__Duration` | `calendar` / `1.00:00:00`, `lookup` / `00:10:00` | Per-prefix cache lifetime; the first matching prefix wins. `calendar`: the calendar files. `lookup`: the URL builder's answers (town lists, street lists, an address's property types and waste types), which only need to last one editing session. |
 | `RateLimit__TokenLimit` | `15` | Outbound limit on ecoharmonogram.pl calls: burst size (1–1000). |
 | `RateLimit__ReplenishmentPeriod` | `00:00:00.5` | Then one more call per period (> 0, ≤ 1 min); 0.5 s = 2 calls/s. Extra calls wait, never fail. |
 | `Logging__LogLevel__Default` | `Information` | App logs: one summary line per calendar request plus the lookup steps. |

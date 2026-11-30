@@ -53,6 +53,19 @@ internal record Request
 
 internal record ScheduleEntry(DateOnly Date, string Title);
 
+/// <summary>
+/// The calendar's address text and default display name, shared by the calendar and the URL builder (which shows the
+/// default under the name field), so the two can't differ.
+/// </summary>
+internal static class CalendarNames
+{
+    /// <summary>"{street} {number}, {town}": street and town as ecoharmonogram.pl spells them, the number as given.</summary>
+    public static string Address(string street, string houseNumber, string town) => $"{street} {houseNumber}, {town}";
+
+    /// <summary>The name used without <c>name=</c>; it never lists exclusions (that is what a custom name is for).</summary>
+    public static string Default(string address) => $"Harmonogram odpadów – {address}";
+}
+
 internal abstract record QueryResult
 {
     /// <param name="TownName">The town as ecoharmonogram.pl spells it ("Tarnowskie Góry" for "Tarnowskie Gory").</param>
@@ -60,7 +73,9 @@ internal abstract record QueryResult
     /// text when the API gives none.</param>
     internal record Success(List<ScheduleEntry> Entries, string TownName, string StreetName) : QueryResult;
     internal record ValidationFailed(IDictionary<string, string[]> Errors) : QueryResult;
-    internal record NotFound(string Message) : QueryResult;
+    /// <param name="Reason">Why, as a stable code (the <c>EcoTelemetry.Outcomes</c> value, e.g.
+    /// <c>no_active_period</c>): the URL builder shows its own Polish text for it; null when not set.</param>
+    internal record NotFound(string Message, string? Reason = null) : QueryResult;
     internal record Error(string Message) : QueryResult;
 }
 
@@ -107,9 +122,9 @@ internal class Endpoint
                         }
 
                         // The address as ecoharmonogram.pl spells it, not as typed: "Rynek" → "Rynek".
-                        var address = $"{success.StreetName} {request.HouseNumber}, {success.TownName}";
+                        var address = CalendarNames.Address(success.StreetName, request.HouseNumber!, success.TownName);
                         var location = $"{address}, Poland";
-                        var calendarName = customName ?? $"Harmonogram odpadów – {address}";
+                        var calendarName = customName ?? CalendarNames.Default(address);
 
                         string? icalContent;
                         using (EcoTelemetry.Phase(EcoTelemetry.Phases.BuildCalendar))

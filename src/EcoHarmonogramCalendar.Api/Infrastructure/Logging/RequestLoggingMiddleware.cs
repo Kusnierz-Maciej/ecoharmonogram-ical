@@ -17,7 +17,9 @@ internal sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<Req
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        var clientId = redactor.ClientId(context.Request.Query[ApiKeyRedactor.ParameterName].ToString());
+        // Header or query: the id is only for finding a client's requests, so it doesn't matter which one a given
+        // endpoint accepts (the filter decides that).
+        var clientId = redactor.ClientId(ApiKeyRedactor.RawKeyOf(context.Request));
         if (clientId.Length == 0)
         {
             await next(context);

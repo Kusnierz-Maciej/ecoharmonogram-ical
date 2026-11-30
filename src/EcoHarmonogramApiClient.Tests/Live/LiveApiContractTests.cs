@@ -183,6 +183,24 @@ public class LiveApiContractTests
     }
 
     [Test]
+    public async Task Blank_street_name_lists_the_towns_street_names()
+    {
+        // The URL builder's street picker (/lookup/streets) is the distinct names of this answer: type 1 with one
+        // entry per street in a town, type 2 with the real entries in a village without named streets (Koplin,
+        // 2026-12-01). Either way the saved address's street must be among the names, and no name is blank.
+        foreach (var address in new[] { TestAddresses.All[0], TestAddresses.Pick(), new TestAddress("Koplin", "Koplin", "1") })
+        {
+            var (town, period) = await TownAndPeriodAsync(address);
+
+            var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
+                { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "", Number = "" })).Streets;
+
+            await Assert.That(streets.All(s => !string.IsNullOrWhiteSpace(s.Name))).IsTrue().Because(address.ToString());
+            await Assert.That(streets.Select(s => s.Name)).Contains(address.Street).Because(address.ToString());
+        }
+    }
+
+    [Test]
     public async Task Property_types_come_back_as_separate_entries_with_their_sides()
     {
         // side= and the schedule comparison rely on it. Koplin (Choszczno), 2026-11-30: "nieruchomości

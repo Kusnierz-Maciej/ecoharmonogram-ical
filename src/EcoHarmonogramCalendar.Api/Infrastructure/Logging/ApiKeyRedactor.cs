@@ -15,7 +15,24 @@ public sealed partial class ApiKeyRedactor(IOptions<SecuritySettings> settings)
 {
     public const string ParameterName = "apiKey";
 
+    /// <summary>
+    /// The header the URL builder page sends the key in. Never logged: request logs and spans carry the path and
+    /// (redacted) query only, never request headers.
+    /// </summary>
+    public const string HeaderName = "X-Api-Key";
+
     private readonly int _length = settings.Value.ClientIdLength;
+
+    /// <summary>
+    /// The key a request carries: the <see cref="HeaderName"/> header when <paramref name="headerAllowed"/> and
+    /// present, else <c>?apiKey=</c>; null when neither.
+    /// </summary>
+    public static string? RawKeyOf(HttpRequest request, bool headerAllowed = true)
+    {
+        if (headerAllowed && request.Headers[HeaderName].FirstOrDefault() is { Length: > 0 } header)
+            return header;
+        return request.Query[ParameterName].FirstOrDefault();
+    }
 
     /// <summary>The client id for a raw key; empty for an empty key. Hashes the value exactly as sent.</summary>
     public string ClientId(string? apiKey) => ClientId(apiKey, _length);

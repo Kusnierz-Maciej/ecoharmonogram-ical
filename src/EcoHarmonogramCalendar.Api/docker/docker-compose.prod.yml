@@ -21,10 +21,16 @@ services:
       # Calendar — longest accepted name= (the calendar's display name), 1–1000 characters.
       #- Calendar__MaxNameLength=100
 
+      # URL builder — the page at / that builds calendar URLs, and its /lookup/* endpoints; false = neither exists.
+      #- UrlBuilder__Enabled=true
+
       # Cache — format d.hh:mm:ss; one day is 1.00:00:00 ("24:00:00" would mean 24 DAYS; max 7 days, checked at start).
       #- Cache__DefaultDuration=1.00:00:00
       #- Cache__Durations__0__Prefix=calendar
       #- Cache__Durations__0__Duration=1.00:00:00
+      # URL builder lookups (town and street lists, an address's property types and waste types): 10 minutes.
+      #- Cache__Durations__1__Prefix=lookup
+      #- Cache__Durations__1__Duration=00:10:00
 
       # Outbound rate limit on ecoharmonogram.pl calls: a burst, then one call per period; extra calls wait.
       # One uncached calendar request = 4 calls.

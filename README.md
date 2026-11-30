@@ -20,6 +20,30 @@ In `district`, `side` and `exclude` names are compared whole, ignoring case, Pol
 (`termin platnosci` = `TERMIN_PŁATNOŚCI`); a part of a name never matches. A `400` answer
 says what's missing or ambiguous and lists the values to choose from.
 
+## URL builder page
+
+Open the service's root (`/`) in a browser: a small page (Polish) that builds the calendar URL step by step, every
+choice filled from ecoharmonogram.pl, so nothing is typed blind: API key → town → street and house number →
+property type (only when needed) → waste types to leave out, each with its next date → optional name, then the URL
+with copy, `webcal://` and Google Calendar links. **Pasting an existing calendar URL** fills the builder from it, to
+change one setting (step 0 takes a key or a whole URL in one field); when its `apiKey` isn't accepted, the page asks
+for a valid key first, then carries on. A new key on a filled form replaces only the key; a wrong one greys the form
+out until a working key is in.
+
+The page needs no key; its lookups do (`X-Api-Key` header or `?apiKey=`; the calendar takes the query parameter only).
+With no keys configured (`Security:ApiKeys` empty) nothing needs a key: the page then shows no key field at all and
+builds URLs without `apiKey=`.
+They resolve addresses with the calendar's own rules, and are cached like the calendar:
+
+| Endpoint | Answer |
+|---|---|
+| `GET /lookup/check` | `204` when the key is accepted, `401` otherwise (no ecoharmonogram.pl call) |
+| `GET /lookup/towns?q=…` | towns containing `q` (at least 3 characters), exact names first, max 30; `shared` + `districtKey` when a name exists more than once |
+| `GET /lookup/streets?townName=…[&district=…]` | the town's street names |
+| `GET /lookup/address?townName=…&streetName=…&houseNumber=…[&district=…][&side=…][&exclude=…]` | `status: ok` with the waste types (`key` for `exclude=`, `nextDate`, `excluded` per the given `exclude`, `unknownExcludes`), or `status: sideRequired` with the property types to choose from |
+
+Failures are `400` problems with the calendar's own message.
+
 ## Docs
 
 - [Configuration](docs/CONFIGURATION.md): every setting with its default, rate limit, health checks

@@ -121,6 +121,9 @@ to `Warmińsko-mazurskie`).
   Tarnowskie Góry's 2025 period, 11341 (in the `.http` and Bruno files until 2026-11-30), is gone.
 - `changeDate` is when the municipality last edited the schedule. The Handler picks, among periods covering today
   (in Poland), the one with the newest `changeDate`.
+- **A listed town can have no period at all** [2026-12-01, `investigate-address Warszawa`]: getTowns finds
+  Warszawa (gm. Wronki, the only "Warszawa": the capital isn't on ecoharmonogram.pl), getSchedulePeriods answers an
+  empty list. Same answer as below ("No active schedule period", reason `no_active_period` in the URL builder).
 - Some towns had no period covering today (Świekatowo, Turków, Radomno on 2026-11-30): the Handler answers "No
   active schedule period".
 
@@ -154,6 +157,11 @@ to `Warmińsko-mazurskie`).
   - `3`: the number matched no entry's list, so the entries without a number list come back (`4a` → the "4" entry
     and the street's `Bloki` entry; a village's `1` → both property types). **In a village without named streets the
     street name is ignored** (Koplin with `Xyzzyqwerty` → its two entries).
+- **A blank street name and number list the town's streets** [probed 2026-12-01, `probe-street-lists`]: `type` 1,
+  one entry per street name, without `numbers` or `sides` (Tarnowskie Góry: 489 names; Ruda Dolna: "bez nazwy
+  ulicy" and "Ruda Dolna"). A village without named streets answers `type` 2 with its real entries (Koplin: two
+  "Koplin" entries, one per property type). No blank names; every listed name asked back resolves. The URL builder's
+  street picker is the distinct names of either answer (`/lookup/streets`).
 - **In the town-wide list (`type` 1) `id` can be a comma-separated list** (`"32503035,32503036,…"`, one entry per
   street name). `Street.Id` used to be an `int`, so **a mistyped street name in a big town made the answer unreadable
   (502) until 2026-11-30**; now `Street.IdRaw` reads either form (`Id` = the single id or 0, `Ids` = all).
@@ -274,6 +282,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | Street name + house number → exactly one street with a single numeric id | Handler step 3 | `Street_name_and_house_number_resolve_to_exactly_one_street` |
 | Town and street typed without diacritics come back spelled officially ("rynek" → `Rynek`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
 | An unknown street name → `type` 1 with the town-wide list (comma ids readable) | Handler: "No street found"; `Street.IdRaw` | `Unknown_street_name_returns_type_1_with_the_town_wide_list` |
+| A blank street name and number list the town's street names (none blank, the saved street among them) | `/lookup/streets` (the URL builder's street picker) | `Blank_street_name_lists_the_towns_street_names` |
 | Property types come back as separate entries, each with its own `sides` | `side=`, the schedule comparison | `Property_types_come_back_as_separate_entries_with_their_sides` |
 | Towns sharing a name come back together, each with its district | `district=` | `Towns_sharing_a_name_come_back_with_their_districts` |
 | Schedule rows reference described types; `days` is `d;d`; days exist in their month and fall within the period | Handler step 4 (`Schedule.Days`, `new DateOnly`) | `Schedule_rows_reference_described_types_and_valid_days_within_the_period` |

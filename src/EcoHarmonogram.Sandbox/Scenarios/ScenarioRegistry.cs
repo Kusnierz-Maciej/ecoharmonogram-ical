@@ -10,6 +10,7 @@ public static class ScenarioRegistry
         new EdgeCasesScenario(),
         new FindTestAddressesScenario(),
         new InvestigateAddressScenario(),
+        new ProbeStreetListsScenario(),
     ];
 
     public static IScenario? Find(string name) =>

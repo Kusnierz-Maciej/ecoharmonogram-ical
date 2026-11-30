@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalendarz odpadów – kreator adresu</title>
+<!--
+  The URL builder (docs/API-WORK-PLAN.md, "URL builder page"): builds the /calendar URL step by step, every choice
+  filled from /lookup/* (same resolution rules as the calendar). One file, plain JS, no build step.
+  The key is sent as the X-Api-Key header and kept in memory only, never in browser storage: every visit (and every
+  reload) starts without it. The finished calendar URL contains it, by design (calendar apps can't send headers).
+-->
+<style>
+  /* Town, street and number fields have neutral ids (pick-a/b/c) and autocomplete off: browsers offer address
+     autofill on fields whose id looks like "street" or "town", even with autocomplete="off". Their values come from
+     the API, not from the browser. */
+  :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1b; --muted:#6b6b66; --line:#dcdcd6; --accent:#2f7d4f; --accent-fg:#fff; --warn:#a15c00; --err:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161715; --card:#20211f; --fg:#ececea; --muted:#a3a39d; --line:#3a3b38; --accent:#5cbf84; --accent-fg:#0d1a12; --warn:#e3a24a; --err:#f28b82; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  h2 { font-size:1.05rem; margin:0 0 10px; }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  section[hidden] { display:none; }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input[type=text], input[type=search], input[type=password], textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); font:inherit; }
+  textarea { min-height:70px; resize:vertical; font-family:ui-monospace, Menlo, monospace; font-size:.85rem; }
+  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row input { flex:1; min-width:0; }
+  #entry-box[hidden], #key-line[hidden] { display:none; }
+  #steps.locked { opacity:.45; filter:grayscale(1); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .warn { color:var(--warn); font-size:.9rem; }
+  .err { color:var(--err); font-size:.9rem; }
+  ul.choices { list-style:none; padding:0; margin:8px 0 0; max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:7px; }
+  ul.choices:empty { display:none; }
+  ul.choices li button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
+  ul.choices li:last-child button { border-bottom:0; }
+  ul.choices li button:hover, ul.choices li button:focus { background:var(--bg); }
+  .chosen { font-weight:600; }
+  .check { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-bottom:1px solid var(--line); font-weight:normal; margin:0; }
+  .check:last-child { border-bottom:0; }
+  .check input { margin-top:4px; }
+  .check .date { margin-left:auto; color:var(--muted); font-size:.9rem; white-space:nowrap; }
+  pre.code { margin:6px 0 0; padding:10px 12px; background:var(--bg); border:1px solid var(--line); border-radius:7px;
+             white-space:pre-wrap; word-break:break-all; font:.85rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  .linkbtn { background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kalendarz wywozu odpadów</h1>
+  <p class="lead">Kreator adresu kalendarza (iCalendar) z harmonogramu ecoharmonogram.pl. Wybierz adres krok po kroku albo wklej istniejący adres kalendarza, żeby go zmienić.</p>
+
+  <section id="s-key">
+    <h2 id="key-title">0. Klucz API albo adres kalendarza</h2>
+    <div id="entry-box">
+      <p id="key-reason" class="muted">Wklej klucz API albo cały istniejący adres kalendarza (z kluczem), żeby go zmienić.</p>
+      <form id="entry-form" class="row">
+        <input id="entry" type="text" autocomplete="off" spellcheck="false" placeholder="klucz API albo https://…/calendar?…">
+        <button id="entry-go" class="primary" type="submit">Dalej</button>
+        <button id="entry-cancel" type="button" hidden>Anuluj</button>
+      </form>
+    </div>
+    <div id="key-line" class="row" hidden><button id="change-key" type="button">Zmień klucz API / adres</button><span id="key-status" class="muted">Klucz API zaakceptowany.</span></div>
+    <div id="entry-msg" class="muted"></div>
+  </section>
+
+  <div id="steps">
+
+  <section id="s-town" hidden>
+    <h2>1. Miejscowość</h2>
+    <input id="pick-a" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać (min. 3 litery)…">
+    <div id="town-msg" class="muted"></div>
+    <ul id="towns" class="choices"></ul>
+    <div id="town-chosen" class="chosen"></div>
+  </section>
+
+  <section id="s-street" hidden>
+    <h2>2. Ulica i numer domu</h2>
+    <label for="pick-b">Ulica</label>
+    <input id="pick-b" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać – dowolny fragment nazwy…">
+    <div id="street-msg" class="muted"></div>
+    <ul id="street-list" class="choices"></ul>
+    <label for="pick-c">Numer domu</label>
+    <input id="pick-c" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="np. 8 lub 15B">
+    <div class="row"><button id="address-go" class="primary">Sprawdź adres</button><span id="address-msg"></span></div>
+  </section>
+
+  <section id="s-side" hidden>
+    <h2>3. Rodzaj nieruchomości</h2>
+    <p class="muted">Pod tym adresem są różne harmonogramy dla różnych rodzajów zabudowy. Wybierz właściwy.</p>
+    <div id="sides"></div>
+  </section>
+
+  <section id="s-types" hidden>
+    <h2>4. Rodzaje odpadów</h2>
+    <p class="muted">Odznacz to, czego nie chcesz w kalendarzu. Obok: najbliższy termin.</p>
+    <div id="types"></div>
+    <div id="types-msg" class="warn"></div>
+  </section>
+
+  <section id="s-url" hidden>
+    <h2>5. Adres kalendarza</h2>
+    <label for="name">Nazwa kalendarza (opcjonalnie)</label>
+    <input id="name" type="text" maxlength="100" autocomplete="off">
+    <div id="name-default" class="muted"></div>
+    <label>Adres do subskrypcji</label>
+    <pre class="code"><code id="url"></code></pre>
+    <div class="row">
+      <button id="copy" class="primary">Kopiuj adres</button>
+      <a id="webcal" href="#"><button type="button" tabindex="-1">Subskrybuj (webcal)</button></a>
+      <a id="google" href="#" target="_blank" rel="noopener"><button type="button" tabindex="-1">Dodaj do Kalendarza Google</button></a>
+      <span id="copy-msg" class="muted"></span>
+    </div>
+    <p class="muted" id="key-warning">Adres zawiera Twój klucz API – udostępniaj go tylko zaufanym osobom.</p>
+  </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+
+// ── API key ──────────────────────────────────────────────────────────────────────────────────────────────────
+let apiKey = null;
+// Earlier versions kept the key in sessionStorage: remove what they may have left.
+try { sessionStorage.removeItem("ecoharmonogram.apiKey"); } catch { /* storage blocked: nothing there */ }
+/**
+ * False when the server has no API keys configured: /lookup/check answers 204 to a request without any key. Then the
+ * page shows no key field, sends no key and leaves apiKey= out of the URL.
+ */
+let keyRequired = true;
+
+/** The key for this page view only (memory): a reload or a new visit starts without it. */
+function storeKey(key) {
+  apiKey = key;
+}
+
+/** GET /lookup/check with a key: true (204) or false (401). Other failures throw. */
+async function checkKey(key) {
+  const r = await fetch("lookup/check", { headers: key ? { "X-Api-Key": key } : {} });
+  if (r.status === 204) return true;
+  if (r.status === 401) return false;
+  throw new Error("Serwer odpowiedział " + r.status);
+}
+
+/** Lookups that got a 401 wait here for a working key, then retry. */
+let keyWaiters = [];
+/** A pasted calendar URL waiting for a valid key; loaded into the builder once the key is accepted. */
+let pendingUrl = null;
+/** True once a key is accepted (or none is needed): the steps after 0 are shown. */
+let unlocked = false;
+
+/** Keys are GUIDs: whitespace from copying (spaces, line breaks) is never part of one. */
+const cleanKey = k => (k || "").replace(/\s+/g, "");
+
+/** Step 0's one field takes either: a URL (scheme or calendar parameters in it), anything else is a key. */
+const looksLikeUrl = t => /:\/\//.test(t) || /[?&](townName|streetName|apiKey)=/i.test(t);
+
+function entryMessage(text, kind = "muted") { $("entry-msg").className = kind; $("entry-msg").textContent = text; }
+
+/** True while the form waits for a working key (greyed out). */
+let locked = false;
+
+/** Greys out steps 1–5 (and makes them unusable) while no working key is in; the filled-in values stay. */
+function setLocked(value) {
+  locked = value;
+  $("steps").inert = value;
+  $("steps").classList.toggle("locked", value);
+}
+
+/**
+ * Step 0's field or, once a key or URL is in, just the "change" button in its place. Cancel is offered only while
+ * the form is usable (a greyed-out form needs a working key or a new URL).
+ */
+function showEntry(show) {
+  $("entry-box").hidden = !show;
+  $("key-line").hidden = show;
+  $("entry-cancel").hidden = !(unlocked && !locked);
+  if (show) $("entry").focus();
+}
+
+/**
+ * No working key: say why in step 0, grey out the form (when there is one) and wait. Resolves with the next accepted
+ * key. A pasted URL is still taken meanwhile (it brings its own key).
+ */
+function waitForKey(reason) {
+  entryMessage(reason, "err");
+  if (unlocked) setLocked(true);
+  showEntry(true);
+  return new Promise(resolve => keyWaiters.push(resolve));
+}
+
+/** A working key: shows/ungreys the form as it was, releases waiting lookups, loads a waiting pasted URL. */
+function acceptKey(key) {
+  storeKey(key);
+  unlock();
+  setLocked(false);
+  const waiters = keyWaiters; keyWaiters = [];
+  waiters.forEach(resolve => resolve(key));
+  rebuildUrl(); // the new key in the finished URL
+  if (pendingUrl) {
+    const url = pendingUrl; pendingUrl = null;
+    importUrl(url, true);
+  }
+}
+
+/** Step 0: a URL goes to importUrl; anything else is a key, which only replaces the key (the form stays as it is). */
+async function submitEntry() {
+  const text = $("entry").value.trim();
+  if (!text) return;
+  if (looksLikeUrl(text)) { await importUrl(text); return; }
+  const key = cleanKey(text);
+  $("entry").value = key;
+  // No keys on this server: step 0 is only about URLs, so anything else just isn't one.
+  if (!keyRequired) { entryMessage("To nie wygląda na adres kalendarza – wklej cały adres (https://…/calendar?…).", "err"); return; }
+  $("entry-go").disabled = true;
+  try {
+    if (await checkKey(key)) {
+      const wasFilled = unlocked && !!state.town && !pendingUrl;
+      acceptKey(key);
+      entryMessage(wasFilled ? "Klucz podmieniony – możesz edytować dalej." : "");
+    } else {
+      waitForKey("Ten klucz nie został przyjęty. Wklej poprawny klucz" +
+        (pendingUrl ? " – potem wczytam wklejony adres." : unlocked ? " albo nowy adres – do tego czasu formularz jest zablokowany." : "."));
+    }
+  } catch (err) {
+    entryMessage("Nie udało się sprawdzić klucza: " + err.message, "err");
+  } finally {
+    $("entry-go").disabled = false;
+  }
+}
+$("entry-form").addEventListener("submit", e => { e.preventDefault(); submitEntry(); });
+$("entry").addEventListener("paste", () => setTimeout(submitEntry, 0));
+$("change-key").addEventListener("click", () => {
+  $("key-reason").textContent = keyRequired
+    ? "Wklej nowy klucz API (formularz zostanie bez zmian) albo inny adres kalendarza."
+    : "Wklej adres kalendarza, żeby wczytać jego ustawienia.";
+  entryMessage("");
+  showEntry(true);
+});
+$("entry-cancel").addEventListener("click", () => { $("entry").value = ""; showEntry(false); });
+
+/** Shows step 1 on (and the key line); the filled-in steps keep their values. */
+function unlock() {
+  unlocked = true;
+  $("s-town").hidden = false;
+  $("entry").value = "";
+  $("key-warning").hidden = !keyRequired;
+  if (!keyRequired) {
+    // No keys on this server: step 0 talks only about pasting an existing calendar URL.
+    $("key-title").textContent = "0. Masz już adres kalendarza?";
+    $("key-reason").textContent = "Wklej cały adres kalendarza, żeby wczytać jego ustawienia.";
+    $("key-status").textContent = "";
+    $("change-key").textContent = "Wklej istniejący adres kalendarza";
+    $("entry").placeholder = "https://…/calendar?…";
+  }
+  showEntry(false);
+}
+
+/** GET a lookup as JSON. A 401 asks for the key again and retries; a problem (4xx/5xx) throws its detail. */
+async function lookup(path, params) {
+  const url = "lookup/" + path + (params ? "?" + new URLSearchParams(params) : "");
+  for (;;) {
+    const r = await fetch(url, { headers: apiKey ? { "X-Api-Key": apiKey } : {} });
+    if (r.status === 401) {
+      keyRequired = true; // keys may have been configured since the page loaded
+      await waitForKey("Klucz API przestał działać. Wklej poprawny klucz – formularz poczeka.");
+      continue;
+    }
+    const body = await r.json().catch(() => null);
+    if (!r.ok) {
+      const detail = body && (body.detail || (body.errors && Object.values(body.errors).flat().join(" ")));
+      const err = new Error(detail || "Błąd serwera (" + r.status + ")");
+      err.reason = body && body.reason; // stable code from the server, see explain()
+      throw err;
+    }
+    return body;
+  }
+}
+
+/**
+ * The server's failure reasons (the calendar's own, as codes) in Polish. Unknown ones fall back to the server's
+ * message, so a new reason still says something.
+ */
+const REASONS = {
+  town_not_found: "Nie ma takiej miejscowości w ecoharmonogram.pl.",
+  town_ambiguous: "Jest kilka miejscowości o tej nazwie – wybierz właściwą z listy (po gminie).",
+  no_active_period: "Ta miejscowość nie ma aktualnego harmonogramu w ecoharmonogram.pl: gmina nie opublikowała terminów wywozu na bieżący okres.",
+  street_not_found: "Nie znaleziono tej ulicy z tym numerem domu. Sprawdź ulicę i numer.",
+  street_ambiguous: "Pod tym adresem jest kilka różnych harmonogramów, których nie da się rozróżnić.",
+};
+const explain = err => REASONS[err.reason] || err.message;
+
+// ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
+const state = { town: null, district: "", street: "", number: "", side: "", types: [], streets: [], defaultName: "" };
+
+function resetFrom(step) {
+  if (step <= 2) { $("s-street").hidden = true; state.streets = []; }
+  if (step <= 3) { $("s-side").hidden = true; $("sides").replaceChildren(); state.side = ""; }
+  if (step <= 4) { $("s-types").hidden = true; state.types = []; $("types-msg").textContent = ""; }
+  $("s-url").hidden = true;
+}
+
+// ── 1. Town ──────────────────────────────────────────────────────────────────────────────────────────────────
+let townTimer = 0, townSeq = 0;
+$("pick-a").addEventListener("input", () => {
+  clearTimeout(townTimer);
+  const q = $("pick-a").value.trim();
+  $("towns").replaceChildren();
+  $("town-msg").className = "muted";
+  $("town-chosen").textContent = "";
+  if (q.length < 3) { $("town-msg").textContent = q ? "Wpisz co najmniej 3 litery." : ""; return; }
+  $("town-msg").textContent = "Szukam…";
+  townTimer = setTimeout(async () => {
+    const seq = ++townSeq;
+    try {
+      const res = await lookup("towns", { q });
+      if (seq !== townSeq) return; // a newer query is on its way
+      $("town-msg").textContent = res.towns.length ? (res.more ? "Więcej wyników – doprecyzuj nazwę." : "") : "Nie znaleziono miejscowości.";
+      $("towns").replaceChildren(...res.towns.map(t => {
+        const li = document.createElement("li"), b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `${t.name} — gm. ${t.district}, woj. ${t.province.toLowerCase()}`;
+        b.addEventListener("click", () => chooseTown({ name: t.name, district: t.district, province: t.province }, t.shared ? t.districtKey : ""));
+        li.append(b);
+        return li;
+      }));
+    } catch (err) {
+      if (seq === townSeq) { $("town-msg").className = "err"; $("town-msg").textContent = explain(err); }
+    }
+  }, 350);
+});
+
+/** Sets the town and loads its streets. Returns false when the town can't be used. */
+async function chooseTown(town, district) {
+  resetFrom(2);
+  $("towns").replaceChildren();
+  $("pick-a").value = town.name;
+  $("town-msg").className = "muted"; $("town-msg").textContent = "";
+  state.town = town; state.district = district;
+  $("town-chosen").textContent = `Wybrano: ${town.name}` + (town.district ? ` (gm. ${town.district}, woj. ${(town.province || "").toLowerCase()})` : "");
+  $("street-msg").textContent = "Wczytuję ulice…";
+  $("s-street").hidden = false;
+  try {
+    const res = await lookup("streets", { townName: town.name, district });
+    state.town = res.town;
+    $("town-chosen").textContent = `Wybrano: ${res.town.name} (gm. ${res.town.district}, woj. ${res.town.province.toLowerCase()})`;
+    state.streets = res.streets;
+    $("street-msg").textContent = res.streets.length === 1 ? "Jedna „ulica” – zwykle nazwa miejscowości." : `${res.streets.length} ulic do wyboru.`;
+    showStreetMatches();
+    if (res.streets.length === 1 && !$("pick-b").value) $("pick-b").value = res.streets[0];
+    return true;
+  } catch (err) {
+    // The choice stays visible, so it is clear which town the message is about.
+    $("street-msg").textContent = "";
+    $("town-msg").className = "err";
+    $("town-msg").textContent = explain(err);
+    $("s-street").hidden = true;
+    return false;
+  }
+}
+
+// ── 2–4. Street, number, property type, waste types ──────────────────────────────────────────────────────────
+
+/**
+ * For finding a street in the picker only: lower case, no Polish characters, no spaces or punctuation, so "low",
+ * "łow" and "1go maja" find "Rynek" and "1-go Maja". Whether an address resolves is still the server's call.
+ */
+const fold = s => s.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+const MAX_STREETS_SHOWN = 50;
+
+/** Streets whose folded name contains the folded input, as buttons. Nothing typed: nothing listed. */
+function showStreetMatches() {
+  const q = fold($("pick-b").value);
+  const list = $("street-list");
+  if (!q || !state.streets.length) { list.replaceChildren(); return; }
+  const matches = state.streets.filter(s => fold(s).includes(q));
+  if (matches.length === 1 && matches[0] === $("pick-b").value) { list.replaceChildren(); return; } // already chosen
+  list.replaceChildren(...matches.slice(0, MAX_STREETS_SHOWN).map(name => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.textContent = name;
+    b.addEventListener("click", () => { $("pick-b").value = name; list.replaceChildren(); resetFrom(3); $("pick-c").focus(); });
+    li.append(b);
+    return li;
+  }));
+  $("street-msg").textContent = matches.length === 0 ? "Brak pasującej ulicy na liście."
+    : matches.length > MAX_STREETS_SHOWN ? `${matches.length} pasujących – wpisz więcej.` : "";
+}
+
+$("pick-b").addEventListener("input", () => { resetFrom(3); showStreetMatches(); });
+$("pick-c").addEventListener("input", () => resetFrom(3));
+$("address-go").addEventListener("click", () => checkAddress());
+$("pick-c").addEventListener("keydown", e => { if (e.key === "Enter") checkAddress(); });
+
+/** Resolves the address like the calendar would. `exclude` (from a pasted URL) pre-unticks waste types. */
+async function checkAddress(exclude) {
+  const street = $("pick-b").value.trim(), number = $("pick-c").value.trim();
+  const msg = $("address-msg");
+  msg.className = "err";
+  if (!street || !number) { msg.textContent = "Podaj ulicę i numer domu."; return false; }
+  // Steps 4–5 are hidden while the address is checked; holding the page's height stops the browser from scrolling
+  // up when the page gets shorter for that moment.
+  const main = document.querySelector("main");
+  main.style.minHeight = main.offsetHeight + "px";
+  resetFrom(4);
+  state.street = street; state.number = number;
+  msg.className = "muted"; msg.textContent = "Sprawdzam…";
+  try {
+    const params = { townName: state.town.name, streetName: street, houseNumber: number };
+    if (state.district) params.district = state.district;
+    if (state.side) params.side = state.side;
+    if (exclude) params.exclude = exclude;
+    const res = await lookup("address", params);
+    msg.textContent = "";
+    if (res.status === "sideRequired") { showSides(res.sides, exclude); return true; }
+    // Keep showing a property-type choice that was made; the calendar ignores side= when there is nothing to choose.
+    $("s-side").hidden = !$("sides").children.length;
+    if (res.street) { $("pick-b").value = res.street; state.street = res.street; } // the official spelling
+    state.defaultName = res.defaultName || ""; // the calendar's own default (worked out on the server)
+    showTypes(res.wasteTypes, res.unknownExcludes);
+    return true;
+  } catch (err) {
+    msg.className = "err"; msg.textContent = explain(err);
+    return false;
+  } finally {
+    main.style.minHeight = "";
+  }
+}
+
+function showSides(sides, exclude) {
+  $("s-side").hidden = false;
+  $("sides").replaceChildren(...sides.map(s => {
+    const l = document.createElement("label"), r = document.createElement("input"), t = document.createElement("span");
+    l.className = "check";
+    r.type = "radio"; r.name = "side"; r.value = s.key; r.checked = s.key === state.side;
+    t.textContent = s.description || s.name;
+    r.addEventListener("change", () => { state.side = s.key; checkAddress(exclude); });
+    l.append(r, t);
+    return l;
+  }));
+}
+
+const dateFmt = new Intl.DateTimeFormat("pl-PL", { weekday: "short", day: "numeric", month: "long" });
+function showTypes(types, unknownExcludes) {
+  state.types = types;
+  $("s-types").hidden = false;
+  $("types").replaceChildren(...types.map(w => {
+    const l = document.createElement("label"), c = document.createElement("input"), n = document.createElement("span"), d = document.createElement("span");
+    l.className = "check";
+    c.type = "checkbox"; c.checked = !w.excluded; c.dataset.key = w.key;
+    c.addEventListener("change", rebuildUrl);
+    n.textContent = w.name;
+    d.className = "date";
+    d.textContent = w.nextDate ? dateFmt.format(new Date(w.nextDate + "T12:00:00")) : "brak terminów";
+    l.append(c, n, d);
+    return l;
+  }));
+  $("types-msg").textContent = unknownExcludes && unknownExcludes.length
+    ? "Pominięto z wklejonego adresu (nie ma takich rodzajów pod tym adresem): " + unknownExcludes.join(", ") : "";
+  $("s-url").hidden = false;
+  rebuildUrl();
+}
+
+// ── 5. The URL ───────────────────────────────────────────────────────────────────────────────────────────────
+$("name").addEventListener("input", rebuildUrl);
+
+function calendarUrl() {
+  const p = new URLSearchParams();
+  p.set("townName", state.town.name);
+  if (state.district) p.set("district", state.district);
+  p.set("streetName", state.street);
+  p.set("houseNumber", state.number);
+  if (state.side) p.set("side", state.side);
+  const excluded = [...document.querySelectorAll("#types input:not(:checked)")].map(c => c.dataset.key);
+  if (excluded.length) p.set("exclude", excluded.join(","));
+  const name = $("name").value.trim();
+  if (name) p.set("name", name);
+  if (keyRequired && apiKey) p.set("apiKey", apiKey);
+  return new URL("calendar?" + p, location.href).href;
+}
+
+/** Clears the "Skopiowano." note after 3 s (and whenever the URL changes). */
+let copyTimer = 0;
+
+function rebuildUrl() {
+  if ($("s-url").hidden || !state.town) return;
+  const url = calendarUrl();
+  const webcal = url.replace(/^https?:/, "webcal:");
+  $("url").textContent = url;
+  $("webcal").href = webcal;
+  $("google").href = "https://calendar.google.com/calendar/render?cid=" + encodeURIComponent(webcal);
+  const custom = $("name").value.trim();
+  $("name-default").textContent = state.defaultName
+    ? (custom ? "Bez własnej nazwy byłoby: " : "Nazwa kalendarza: ") + "„" + state.defaultName + "”"
+    : "";
+  clearTimeout(copyTimer);
+  $("copy-msg").textContent = "";
+}
+
+$("copy").addEventListener("click", async () => {
+  clearTimeout(copyTimer);
+  try {
+    await navigator.clipboard.writeText(calendarUrl());
+    $("copy-msg").textContent = "Skopiowano.";
+    copyTimer = setTimeout(() => { $("copy-msg").textContent = ""; }, 3000);
+  } catch {
+    $("copy-msg").textContent = "Nie udało się skopiować – zaznacz adres ręcznie.";
+  }
+});
+
+// ── Paste an existing URL: fill the builder from it ─────────────────────────────────────────────────────────
+
+/**
+ * A calendar URL's parameters: `get(name)` (trimmed), `key` (whitespace removed), `missing` (no full address), or
+ * `error` when it isn't a URL at all or points to another host than this page's. webcal:// is read like https://.
+ */
+function parseCalendarUrl(text) {
+  let url;
+  try { url = new URL(text.trim().replace(/^webcal:/i, "https:")); }
+  catch { return { error: "To nie jest poprawny adres." }; }
+  // Only this server's calendar URLs: one for another host is rejected like an incomplete one (its key isn't used).
+  if (url.host !== location.host)
+    return { error: `Ten adres prowadzi do innego serwera (${url.host}). Wklej adres kalendarza z ${location.host}.` };
+  const p = url.searchParams;
+  const get = name => (p.get(name) || "").trim();
+  return { get, key: cleanKey(p.get("apiKey")), missing: !get("townName") || !get("streetName") || !get("houseNumber") };
+}
+
+/**
+ * Fills the builder from a calendar URL (step 0), replacing what was filled in. Its apiKey is tried first: a valid one
+ * is taken; a wrong or missing one greys out the form and the URL waits (`pendingUrl`) until a valid key is in.
+ * `keyChecked`: the key was already settled.
+ */
+async function importUrl(text, keyChecked = false) {
+  const msg = $("entry-msg");
+  msg.className = "muted"; msg.textContent = "";
+  pendingUrl = null; // a newer URL replaces one that was waiting
+  const parsed = parseCalendarUrl(text);
+  if (parsed.error) { msg.className = "err"; msg.textContent = parsed.error; return; }
+  const get = parsed.get;
+  const pastedKey = parsed.key;
+  // A URL carrying only the key (no address) is fine: it just sets the key.
+  if (parsed.missing && !(keyRequired && pastedKey)) {
+    msg.className = "err"; msg.textContent = "W adresie brakuje townName, streetName lub houseNumber."; return;
+  }
+
+  if (keyRequired && !keyChecked) {
+    let valid;
+    try { valid = pastedKey ? await checkKey(pastedKey) : !!apiKey && unlocked && await checkKey(apiKey); }
+    catch (err) { msg.className = "err"; msg.textContent = "Nie udało się sprawdzić klucza: " + err.message; return; }
+    if (!valid) {
+      pendingUrl = parsed.missing ? null : text;
+      waitForKey((pastedKey ? "Klucz API w wklejonym adresie jest nieprawidłowy." : "Wklejony adres nie zawiera klucza API.") +
+        " Wklej poprawny klucz" + (pendingUrl ? " – potem wczytam resztę adresu." : "."));
+      return;
+    }
+    if (pastedKey) acceptKey(pastedKey); // the URL's own key, also when it replaces the one in use
+  }
+  if (parsed.missing) { msg.className = "muted"; msg.textContent = "Klucz z adresu przyjęty."; return; }
+
+  msg.className = "muted"; msg.textContent = "Wczytuję…";
+  if (!(await chooseTown({ name: get("townName") }, get("district")))) { msg.className = "err"; msg.textContent = "Nie udało się wczytać miejscowości."; return; }
+  // The district stays as written in the URL (the calendar matches it by NameKey).
+  $("pick-b").value = get("streetName");
+  $("pick-c").value = get("houseNumber");
+  $("name").value = get("name");
+  state.side = get("side");
+  const ok = await checkAddress(get("exclude") || undefined);
+  msg.className = ok ? "muted" : "err";
+  msg.textContent = ok ? "Wczytano – możesz zmieniać ustawienia." : "Adres z wklejonego linku nie pasuje – popraw go poniżej.";
+  if (ok) showEntry(false);
+}
+
+// ── Start: the key gate ──────────────────────────────────────────────────────────────────────────────────────
+(async () => {
+  try {
+    // No key at all accepted = the server has no keys configured: no key field anywhere.
+    if (await checkKey(null)) { keyRequired = false; storeKey(null); unlock(); return; }
+  } catch { /* server down: ask anyway, step 0 reports the error on submit */ }
+})();
+</script>
+</body>
+</html>

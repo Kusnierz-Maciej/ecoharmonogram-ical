@@ -5,6 +5,41 @@ review, then the version bump (Phase 6).
 
 ## Handoff notes (newest first)
 
+- **2026-12-01, URL builder (branch `feat/url-builder`, for 1.6.0).** Built as planned
+  ([below](#future-url-builder-page)). User decisions: the page is **Polish**, served at **`/`**; the street picker is
+  **one list per town** (getStreets with a blank name, probed with `probe-street-lists`, guarded by
+  `Blank_street_name_lists_the_towns_street_names`), filtered in the browser; the preview is the **next date per
+  waste type only**. Added on request: **pasting an existing calendar URL** fills the builder; a key in it that isn't
+  accepted opens the key field, and the import continues once a valid key is in. Later the same day (user): the key
+  is **step 0 on the page, not a pop-up** ("API key or calendar URL"; the other steps appear once a key is accepted),
+  whitespace is stripped from a pasted key, and the street picker matches **contains**, ignoring case, Polish
+  characters, spaces and punctuation ("low"/"łow" → Rynek; display filter only, the server still resolves).
+  Then (user): step 0 is **one field** taking a key or a whole calendar URL. **Changing the key on a filled form
+  replaces only the key**: a working one keeps the form as it is (the URL gets the new key); a wrong one (or a 401
+  mid-way) **greys out the form** until a working key is in, then editing carries on. A **new URL** pasted meanwhile
+  wins: its key is checked and its values fill the form.
+  Then (user): once a key or URL is in, step 0 **collapses to a "Zmień klucz API / adres" button**; with no keys on
+  the server it talks only about URLs. The **default calendar name is shown under the name field** (also when a
+  custom one is set), worked out by the server (`defaultName`, `CalendarNames`, the calendar's own code). "Skopiowano"
+  fades after 3 s. Browser autofill is suppressed on the town/street/number fields (neutral ids, autocomplete off).
+  New setting **`UrlBuilder:Enabled`** (default `true`): `false` removes the page and `/lookup/*`, the calendar stays.
+  Lookup answers (town and street lists, an address's property types and waste types) get their own cache lifetime:
+  **`Cache:Durations` prefix `lookup`, 10 minutes** (user), instead of the 1-day default; calendars keep a day.
+  Failures now carry a stable **`reason`** code (the telemetry outcome: `no_active_period`, `town_not_found`, …;
+  `QueryResult.NotFound.Reason`) in the lookups' problems; the page shows its own Polish text for it and keeps the
+  chosen town visible above the error (found with Warszawa, gm. Wronki: no periods at all).
+  Then (user): the hint to name calendars subscribed with different exclusions is **removed** (the default name
+  shown under the field stays); the calendar URL is shown in a code block; "Sprawdź adres" no longer makes the page
+  jump up (its height is held while steps 4–5 are rebuilt).
+  A pasted URL for **another host** than the page's own (host and port) is rejected like an incomplete one: an error
+  in step 0, nothing loaded, its key not used (user). For that `/lookup/address` takes
+  `exclude` and marks the waste types (read by the server's `NameKey`, no copy of it in JS). The town/period/street
+  rules moved from Handler to `AddressResolver`, shared by the calendar and the lookups; Handler's tests unchanged.
+  `X-Api-Key` is accepted only on the lookups (endpoint metadata); the calendar stays query-only.
+  User, same day: **with no keys configured, no key anywhere**: the endpoints were already open then (the filter's
+  rule, now pinned for every endpoint by `Without_configured_keys_every_endpoint_answers_without_a_key`); the page
+  detects it (`/lookup/check` without a key → 204), shows no key field or key notes, ignores a pasted `apiKey` and
+  leaves `apiKey=` out of the URL.
 - **2026-11-30, 1.4.1 (after deploying 1.4.0).** Accent stripping did nothing in production: the plain Alpine
   image runs globalization-invariant (no ICU), so `exclude=platnosci`, `district=srem`, "Tarnowskie Gory" failed;
   its missing tzdata also made "today" fall back to UTC+1. Fix: base image `aspnet:10.0-alpine-extra` (ICU + tzdata,
@@ -141,7 +176,7 @@ hosts, request format, required `clientId`, envelope, error quirks and field nam
 
 ## Future: URL builder page
 
-User's idea (2026-11-30), not started: a very small single-page app, served by the API, that builds the calendar
+User's idea (2026-11-30), **built 2026-12-01** (handoff note above): a very small single-page app, served by the API, that builds the calendar
 URL step by step, every choice filled from the backend so nothing is typed blind.
 
 0. **API key gate** (user, 2026-11-30): the page opens with only an API-key box; the rest of the page appears, and
@@ -153,7 +188,7 @@ URL step by step, every choice filled from the backend so nothing is typed blind
    - The page sends the key as a header (`X-Api-Key`), so it stays out of URLs, browser history and request logs;
      the filter learns to read the header as well as `apiKey=` (the calendar URL keeps the query parameter: calendar
      apps can't send headers). A 401 on any later call shows the key box again.
-   - Kept in memory only (or `sessionStorage`, gone when the tab closes), with a "change key" link; never
+   - Kept in memory only (user, 2026-12-01: **not** in `sessionStorage` either; every visit and reload starts without a key), with a "change key" link; never
      `localStorage`. The finished calendar URL contains it anyway, by design.
    - Keys are GUIDs, so guessing is not a practical risk; a 401 says nothing about which keys exist.
 1. **Town**: type-ahead from getTowns (fuzzy on the API side); show district and province, so duplicate names are
