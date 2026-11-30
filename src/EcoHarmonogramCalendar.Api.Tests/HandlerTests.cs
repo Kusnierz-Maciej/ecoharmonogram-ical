@@ -501,7 +501,6 @@ public class HandlerTests
     [Arguments("FIRMY", 2)]
     [Arguments("nieruchomosci zamieszkale", 1)]
     [Arguments("nieruchomości_zamieszkałe", 1)]
-    [Arguments("zamieszkale", 1)]
     public async Task Side_picks_the_property_type(string side, int expectedStreetId)
     {
         ConfigureHappyPath();
@@ -551,9 +550,8 @@ public class HandlerTests
     [Test]
     [Arguments("odpady_segregowane")]
     [Arguments("Odpady Segregowane")]
-    [Arguments("segregowane")]
-    [Arguments("SEGREG")]
-    public async Task Exclude_matches_any_part_of_the_name_ignoring_case_and_punctuation(string exclude)
+    [Arguments("ODPADY-SEGREGOWANE")]
+    public async Task Exclude_matches_the_whole_name_ignoring_case_and_punctuation(string exclude)
     {
         ConfigureHappyPath();
 
@@ -568,7 +566,7 @@ public class HandlerTests
     public async Task Exclude_reaches_a_name_containing_a_comma()
     {
         // A real waste type (Odrowąż, 2026-11-30) is named "Wielkogabaryty, ZSEiE oraz odzież i tekstylia"; the
-        // comma splits exclude= tokens, so any part of the name must be enough.
+        // comma splits exclude= tokens, so it is written with "_" in place of the comma.
         ConfigureHappyPath();
         _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
             .Returns(new GetSchedulesResponse
@@ -585,7 +583,7 @@ public class HandlerTests
                 ]
             });
 
-        var result = await CreateHandler().Handle(ValidRequest(exclude: "odziez i tekstylia"));
+        var result = await CreateHandler().Handle(ValidRequest(exclude: "wielkogabaryty_zseie_oraz_odziez_i_tekstylia"));
 
         var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
         await Assert.That(success!.Entries.Select(e => e.Title)).IsEquivalentTo(new[] { "BIO" });
@@ -609,5 +607,65 @@ public class HandlerTests
         var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
         await Assert.That(notFound!.Message).Contains("No street found");
         await _api.DidNotReceiveWithAnyArgs().GetSchedulesAsync(default!, default);
+    }
+
+    [Test]
+    [Arguments("TERMIN PŁATNOŚCI", "termin_platnosci")]
+    [Arguments("ząb ćma gęś łoś koń wóz źle żaba", "zab_cma_ges_los_kon_woz_zle_zaba")]
+    [Arguments("ZĄB ĆMA GĘŚ ŁOŚ KOŃ WÓZ ŹLE ŻABA", "zab_cma_ges_los_kon_woz_zle_zaba")]
+    [Arguments("Wielkogabaryty, ZSEiE oraz odzież i tekstylia", "wielkogabaryty_zseie_oraz_odziez_i_tekstylia")]
+    [Arguments("termin  platnosci", "termin_platnosci")]
+    [Arguments("TERMIN_PLATNOSCI", "termin_platnosci")]
+    [Arguments(" Odpady - zmieszane ", "odpady_zmieszane")]
+    public async Task NameKey_is_lower_case_ascii_with_underscores(string name, string key) =>
+        // Regression (1.4.0 in production, globalization-invariant): every Polish letter folds, ł included.
+        await Assert.That(NameKey.Of(name)).IsEqualTo(key);
+
+    [Test]
+    public async Task Exclude_termin_platnosci_drops_the_payment_deadline()
+    {
+        // The case that exposed the 1.4.0 regression: the name without Polish letters didn't match in production.
+        ConfigureHappyPath();
+        _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulesResponse
+            {
+                ScheduleDescription = [new ScheduleDescription { Id = 1, Name = "BIO" }, new ScheduleDescription { Id = 2, Name = "TERMIN PŁATNOŚCI" }],
+                Schedules =
+                [
+                    new Schedule { Id = 10, Year = Year, Month = 1, DaysRaw = "8", ScheduleDescriptionId = 1 },
+                    new Schedule { Id = 11, Year = Year, Month = 1, DaysRaw = "10", ScheduleDescriptionId = 2 }
+                ]
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest(exclude: "termin platnosci"));
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.Select(e => e.Title)).IsEquivalentTo(new[] { "BIO" });
+    }
+
+    [Test]
+    [Arguments("segregowane")]
+    [Arguments("odpady")]
+    public async Task Exclude_never_matches_part_of_a_name(string exclude)
+    {
+        // Whole names only (user decision 2026-11-30): a part could silently drop a collection day.
+        ConfigureHappyPath();
+
+        var result = await CreateHandler().Handle(ValidRequest(exclude: exclude));
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.Count).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task Side_never_matches_part_of_a_name()
+    {
+        ConfigureHappyPath();
+        TwoPropertyTypes();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { Side = "zamieszkale" });
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("Use one of: nieruchomosci_zamieszkale, firmy");
     }
 }

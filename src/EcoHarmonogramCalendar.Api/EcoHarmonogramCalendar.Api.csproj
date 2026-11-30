@@ -7,7 +7,8 @@
     </PropertyGroup>
 
     <PropertyGroup>
-        <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine</ContainerBaseImage>
+        <!-- -extra: ICU (accent stripping in NameKey) and tzdata (Europe/Warsaw for "today"); +16 MB compressed. -->
+        <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine-extra</ContainerBaseImage>
         <ContainerRepository>ecoharmonogram-calendar</ContainerRepository>
         <ContainerImageTags>v$(Version);latest</ContainerImageTags>
     </PropertyGroup>

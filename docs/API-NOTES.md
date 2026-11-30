@@ -166,8 +166,8 @@ property types for house number 1):
 
 1. `type` 1 or no entries → "No street found".
 2. One entry → it (a `side=` parameter is ignored: there is nothing to choose).
-3. Several, and `side=` given → the entry whose `sides` key equals it, else the one entry whose key contains it
-   (`firmy`, `zamieszkale`, `bloki`); none or several → an error listing the choices.
+3. Several, and `side=` given → the entry whose whole `sides` name matches it as a `NameKey` (`firmy`, `bloki`,
+   `nieruchomosci_zamieszkale`); none or several → an error listing the choices.
 4. Several, no `side=` → fetch each entry's schedule (up to 4); **if they're all the same, use the first**; else
    "Multiple streets found … (nieruchomości zamieszkałe; firmy). Add side= with one of: nieruchomosci_zamieszkale,
    firmy." Koplin's two differ by one paper date, so it needs `side`.
@@ -205,10 +205,12 @@ property types for house number 1):
 - `id`/`name`/`groupname`: the schedule group, not the street (`id` 12514194 ≠ street 32623808). `footer`: HTML.
 - Waste types seen at the saved test addresses: `LiveApiCoverageTests.KnownWasteTypes` (17 names on 2026-11-30).
 - **A name can contain a comma** (`Wielkogabaryty, ZSEiE oraz odzież i tekstylia`, Odrowąż). `exclude=` splits on
-  commas, but matches any part of a name (below), so `exclude=odziez i tekstylia` reaches it.
-- `exclude=` tokens and names are compared as `NameKey`s (lower case, no Polish characters, every run of other
-  characters → `_`), and a token drops **every name containing it**: `zielone` drops `ODPADY ZIELONE` and `ODPADY
-  ZIELONE I BIODEGRADOWALNE`; `bio` also drops `Odpady biodegradowalne`.
+  commas, so such a name is written with `_` in place of the comma: `wielkogabaryty_zseie_oraz_odziez_i_tekstylia`.
+- `exclude=`, `side=` and `district=` compare **whole names** as `NameKey`s: lower case, accents stripped (ICU
+  decomposition, plus ł → l, which Unicode doesn't decompose), every run of other characters → `_`. A part of a name
+  never matches (decided 2026-11-30: a partial match could silently drop a collection day). 1.4.0 ran in
+  globalization-invariant mode, where accent stripping does nothing; 1.4.1 uses the `-extra` Alpine image (ICU and
+  tzdata).
 
 ## getTownsForCommunity (not used)
 

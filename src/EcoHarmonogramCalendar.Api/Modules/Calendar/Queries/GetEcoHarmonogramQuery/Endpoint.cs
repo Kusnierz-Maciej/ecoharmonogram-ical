@@ -28,16 +28,15 @@ internal record Request
 
     /// <summary>
     /// Optional: the property type ("sides", e.g. <c>firmy</c>, <c>bloki</c>, <c>nieruchomosci_zamieszkale</c>), when
-    /// the address has several with different schedules. Ignored when there is nothing to choose. Matched by
-    /// <see cref="NameKey"/>; a unique part is enough (<c>zamieszkale</c>).
+    /// the address has several with different schedules. Ignored when there is nothing to choose. The whole name,
+    /// matched by <see cref="NameKey"/>.
     /// </summary>
     [FromQuery]
     public string? Side { get; init; }
 
     /// <summary>
-    /// Optional: comma-separated waste types to leave out. A token drops every type whose <see cref="NameKey"/>
-    /// contains it (case, Polish characters, spaces and punctuation don't matter): <c>zmieszane</c> drops
-    /// "ODPADY ZMIESZANE"; <c>zielone</c> drops "ODPADY ZIELONE" and "ODPADY ZIELONE I BIODEGRADOWALNE".
+    /// Optional: comma-separated whole waste-type names to leave out, matched by <see cref="NameKey"/> (case, Polish
+    /// characters, spaces and punctuation don't matter): <c>odpady_zmieszane</c> = "ODPADY ZMIESZANE".
     /// </summary>
     [FromQuery]
     public string? Exclude { get; init; }

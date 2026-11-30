@@ -108,17 +108,16 @@ internal class Handler
                     SchedulePeriodId = period.Id
                 }, cancellationToken);
 
-        // exclude= tokens drop every waste type whose NameKey contains theirs: "zielone" drops "ODPADY ZIELONE" and
-        // "ODPADY ZIELONE I BIODEGRADOWALNE"; case, Polish characters and punctuation don't matter, so a name with a
-        // comma is reachable through any part of it.
+        // exclude= names whole waste types, compared as NameKeys: "termin platnosci", "TERMIN_PŁATNOŚCI" and
+        // "termin_platnosci" are the same; a name containing a comma is written with "_" in its place.
         var excludedKeys = (request.Exclude ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(NameKey.Of)
             .Where(k => k.Length > 0)
-            .ToList();
+            .ToHashSet();
 
         var entries = ToEntries(schedulesResponse)
-            .Where(e => !excludedKeys.Any(k => NameKey.Of(e.Title).Contains(k, StringComparison.Ordinal)))
+            .Where(e => !excludedKeys.Contains(NameKey.Of(e.Title)))
             .ToList();
 
         EcoTelemetry.Tag(EcoTelemetry.Tags.ResultsCount, entries.Count);
@@ -187,8 +186,8 @@ internal class Handler
     /// <summary>
     /// getStreets returns one entry per street, house-number set and property type ("sides": e.g. "Zabudowa
     /// jednorodzinna" / "Bloki", "nieruchomości zamieszkałe" / "firmy"). One entry: use it (any <c>side</c> is
-    /// ignored: there is nothing to choose). Several: a given <c>side</c> picks one (by <see cref="NameKey"/>, exact
-    /// key first, then a single key containing it); without one, the entries' schedules are compared and, when they
+    /// ignored: there is nothing to choose). Several: a given <c>side</c> picks the one whose whole name has the same
+    /// <see cref="NameKey"/>; without one, the entries' schedules are compared and, when they
     /// are all the same, the first is used, so <c>side</c> is only required when the choice really matters.
     /// </summary>
     private async Task<StreetResult> ResolveStreetAsync(Request request, List<Street> streets, int periodId, CancellationToken ct)
@@ -206,8 +205,7 @@ internal class Handler
         var sideKey = NameKey.Of(request.Side);
         if (sideKey.Length > 0)
         {
-            var exact = streets.Where(s => NameKey.Of(s.Sides) == sideKey).ToList();
-            var chosen = exact.Count > 0 ? exact : streets.Where(s => NameKey.Of(s.Sides).Contains(sideKey, StringComparison.Ordinal)).ToList();
+            var chosen = streets.Where(s => NameKey.Of(s.Sides) == sideKey).ToList();
             if (chosen.Count == 1)
                 return new(chosen[0], null, null);
 

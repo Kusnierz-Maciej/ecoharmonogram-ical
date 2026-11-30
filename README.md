@@ -11,11 +11,12 @@ GET /calendar?townName=…&streetName=…&houseNumber=…[&district=…][&side=�
 |---|---|---|
 | `townName`, `streetName`, `houseNumber` | yes | the address, as on ecoharmonogram.pl (a town name without Polish characters works when it's unique) |
 | `district` | only when the answer asks for it | the gmina, for towns sharing a name (578 do, e.g. Dąbrowa): `district=srem` |
-| `side` | only when the answer asks for it | the property type when an address has several with different schedules (`firmy`, `bloki`, `nieruchomosci_zamieszkale`; a unique part is enough). Ignored when there is nothing to choose |
-| `exclude` | no | comma-separated waste types to leave out; each drops every type whose name contains it: `exclude=zmieszane,platnosci` |
+| `side` | only when the answer asks for it | the property type when an address has several with different schedules (the whole name: `firmy`, `bloki`, `nieruchomosci_zamieszkale`). Ignored when there is nothing to choose |
+| `exclude` | no | comma-separated whole waste-type names to leave out: `exclude=termin_platnosci,bio,odpady_zmieszane` |
 | `apiKey` | when keys are configured | see [Configuration](docs/CONFIGURATION.md) |
 
-Case, Polish characters, spaces and punctuation don't matter in `district`, `side` and `exclude`. A `400` answer
+In `district`, `side` and `exclude` names are compared whole, ignoring case, Polish characters, spaces and punctuation
+(`termin platnosci` = `TERMIN_PŁATNOŚCI`); a part of a name never matches. A `400` answer
 says what's missing or ambiguous and lists the values to choose from.
 
 ## Docs

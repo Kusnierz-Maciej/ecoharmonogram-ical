@@ -5,6 +5,12 @@ review, then the version bump (Phase 6).
 
 ## Handoff notes (newest first)
 
+- **2026-11-30, 1.4.1 (after deploying 1.4.0).** Accent stripping did nothing in production: the plain Alpine
+  image runs globalization-invariant (no ICU), so `exclude=platnosci`, `district=srem`, "Tarnowskie Gory" failed;
+  its missing tzdata also made "today" fall back to UTC+1. Fix: base image `aspnet:10.0-alpine-extra` (ICU + tzdata,
+  +16 MB compressed, verified in the built image); folding stays the framework's (Unicode decomposition) plus ł → l.
+  User decisions: whole-name matching only (no "contains") for `exclude` and `side`; names normalised to lower-case
+  ASCII with `_`. Next idea: the URL builder page ([below](#future-url-builder-page)).
 - **2026-11-30, nightly CI.** `verify-api-contract.yml` at 03:40 Europe/Warsaw tests the latest `v*` tag (user: the
   released version, not main). It starts doing real work with v1.4.0 (v1.3.0 has no live tests: skipped with a
   notice) and only once the workflow is on main (GitHub runs schedules from the default branch).
@@ -132,3 +138,25 @@ hosts, request format, required `clientId`, envelope, error quirks and field nam
    `phonedata`/`appdata` (the app sends the user's address with them).
 4. Port the live contract tests (same table, new contracts), keep api.php's as a canary for a while.
 5. Release notes: same calendar URLs, no visible change.
+
+## Future: URL builder page
+
+User's idea (2026-11-30), not started: a very small single-page app, served by the API, that builds the calendar
+URL step by step, every choice filled from the backend so nothing is typed blind.
+
+1. **Town**: type-ahead from getTowns (fuzzy on the API side); show district and province, so duplicate names are
+   picked by district (fills `district=` only when the name is shared).
+2. **Street and house number**: street list for the town and active period (the `type` 1 town-wide list gives the
+   names); then the number.
+3. **Property type**: only when the address has several entries with different schedules (the Handler's rule), the
+   `sides` to pick from (fills `side=`).
+4. **Waste types**: checkboxes from the schedule's `scheduleDescription` names; unticked ones go to `exclude=` as
+   `NameKey`s. A preview of the next collection dates.
+5. **The URL**: copy button, plus `webcal://` and Google Calendar subscribe links; `apiKey` pasted by the user
+   (never stored or sent anywhere else).
+
+Backend needs: small JSON endpoints wrapping the existing client (`/lookup/towns`, `/lookup/streets`,
+`/lookup/address` → sides and waste types), behind the same `apiKey`, the cache and the outbound rate limit (a
+type-ahead must not hammer ecoharmonogram.pl: debounce, minimum 3 characters, cached town list). Page: one static
+HTML file with plain JS (no build step) in `wwwroot`. Tests: endpoint tests with the mocked API; the lookups reuse
+the Handler's matching so the page and the calendar can't disagree.

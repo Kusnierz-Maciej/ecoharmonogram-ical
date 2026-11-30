@@ -6,7 +6,8 @@ namespace EcoHarmonogramCalendar.Api.Modules.Calendar.Queries.GetEcoHarmonogramQ
 /// <summary>
 /// Turns the municipality's free-text names (districts, property types, waste types) into URL-friendly keys, so
 /// users can type them without exact case, Polish characters or punctuation: lower case, diacritics removed (ł → l),
-/// every run of anything that isn't a letter or digit becomes one <c>_</c>, trimmed.
+/// every run of anything that isn't a letter or digit (spaces, commas, hyphens, underscores) becomes one <c>_</c>,
+/// trimmed. Names match when their keys are equal: whole names, never a part.
 /// <c>"Wielkogabaryty, ZSEiE oraz odzież i tekstylia"</c> → <c>wielkogabaryty_zseie_oraz_odziez_i_tekstylia</c>,
 /// <c>"nieruchomości zamieszkałe"</c> → <c>nieruchomosci_zamieszkale</c>.
 /// </summary>
@@ -34,7 +35,12 @@ internal static class NameKey
         return sb.ToString();
     }
 
-    /// <summary>Strips Polish diacritics (and any other combining marks), incl. ł/Ł; keeps case.</summary>
+    /// <summary>
+    /// Strips accents with Unicode decomposition (the framework's job: ą ć ę ń ó ś ź ż → a c e n o s z z) and maps
+    /// ł/Ł, which Unicode does not decompose (the stroke is part of the letter, not a combining mark); keeps case.
+    /// Needs ICU: the container uses the <c>-extra</c> Alpine image for it (in globalization-invariant mode
+    /// decomposition does nothing; 1.4.0 shipped that way).
+    /// </summary>
     public static string FoldDiacritics(string value)
     {
         var decomposed = value.Replace('ł', 'l').Replace('Ł', 'L').Normalize(NormalizationForm.FormD);
