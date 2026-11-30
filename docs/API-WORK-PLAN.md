@@ -144,6 +144,18 @@ hosts, request format, required `clientId`, envelope, error quirks and field nam
 User's idea (2026-11-30), not started: a very small single-page app, served by the API, that builds the calendar
 URL step by step, every choice filled from the backend so nothing is typed blind.
 
+0. **API key gate** (user, 2026-11-30): the page opens with only an API-key box; the rest of the page appears, and
+   any lookup can be called, only after the key is accepted.
+   - The protection is on the server, not the hidden UI: every lookup endpoint has the existing
+     `ApiKeyEndpointFilter`. The static page itself holds nothing secret, so it can be served without a key.
+   - Checking the key: a cheap `GET /lookup/check` behind the same filter (204 or 401, no ecoharmonogram.pl call).
+     With no keys configured (local dev) it answers 204, as the calendar does.
+   - The page sends the key as a header (`X-Api-Key`), so it stays out of URLs, browser history and request logs;
+     the filter learns to read the header as well as `apiKey=` (the calendar URL keeps the query parameter: calendar
+     apps can't send headers). A 401 on any later call shows the key box again.
+   - Kept in memory only (or `sessionStorage`, gone when the tab closes), with a "change key" link; never
+     `localStorage`. The finished calendar URL contains it anyway, by design.
+   - Keys are GUIDs, so guessing is not a practical risk; a 401 says nothing about which keys exist.
 1. **Town**: type-ahead from getTowns (fuzzy on the API side); show district and province, so duplicate names are
    picked by district (fills `district=` only when the name is shared).
 2. **Street and house number**: street list for the town and active period (the `type` 1 town-wide list gives the
@@ -152,11 +164,11 @@ URL step by step, every choice filled from the backend so nothing is typed blind
    `sides` to pick from (fills `side=`).
 4. **Waste types**: checkboxes from the schedule's `scheduleDescription` names; unticked ones go to `exclude=` as
    `NameKey`s. A preview of the next collection dates.
-5. **The URL**: copy button, plus `webcal://` and Google Calendar subscribe links; `apiKey` pasted by the user
-   (never stored or sent anywhere else).
+5. **The URL**: copy button, plus `webcal://` and Google Calendar subscribe links, with the key from step 0 as
+   `apiKey=`.
 
-Backend needs: small JSON endpoints wrapping the existing client (`/lookup/towns`, `/lookup/streets`,
-`/lookup/address` → sides and waste types), behind the same `apiKey`, the cache and the outbound rate limit (a
+Backend needs: small JSON endpoints wrapping the existing client (`/lookup/check`, `/lookup/towns`,
+`/lookup/streets`, `/lookup/address` → sides and waste types), behind the same API key (header or query), the cache and the outbound rate limit (a
 type-ahead must not hammer ecoharmonogram.pl: debounce, minimum 3 characters, cached town list). Page: one static
 HTML file with plain JS (no build step) in `wwwroot`. Tests: endpoint tests with the mocked API; the lookups reuse
 the Handler's matching so the page and the calendar can't disagree.
