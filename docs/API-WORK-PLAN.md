@@ -116,7 +116,7 @@ migration); listonic-mcp and apcoa-flow-mcp are the reference implementations.
 ## Phase 6 — wrap-up
 
 - [x] README index: `docs/API-NOTES.md`, `docs/APP-API.md`, `docs/OPENTELEMETRY.md`, `docs/CONFIGURATION.md`, sandbox.
-- [ ] Version bump (1.4.0) after review.
+- [x] Version bump (1.4.0), tag `v1.4.0` (2026-11-30).
 
 ## Future: moving to the app API
 
