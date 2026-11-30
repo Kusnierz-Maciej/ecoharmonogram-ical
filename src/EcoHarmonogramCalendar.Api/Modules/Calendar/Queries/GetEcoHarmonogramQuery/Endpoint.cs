@@ -1,4 +1,5 @@
 using EcoHarmonogramCalendar.Api.Infrastructure.Cache;
+using EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
 using Ical.Net.CalendarComponents;
 using Ical.Net.DataTypes;
 using Ical.Net.Serialization;
@@ -43,39 +44,65 @@ internal class Endpoint
                 async Task<Results<FileContentHttpResult, ProblemHttpResult, ValidationProblem>> (
                     [FromServices] Handler handler,
                     [FromServices] IControlledMemoryCache cache,
+                    [FromServices] ILogger<Endpoint> logger,
                     [AsParameters] Request request,
                     CancellationToken cancellationToken) =>
                 {
-                    // Try getting cached result.
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Town, request.TownName);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Street, request.StreetName);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.HouseNumber, request.HouseNumber);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Exclude, request.Exclude);
+
                     var cacheKey = $"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:{request.Exclude}".ToLowerInvariant();
 
-                    if (cache.TryGetValue(cacheKey, out string? cachedIcal) && cachedIcal is not null)
-                        return TypedResults.File(
-                            System.Text.Encoding.UTF8.GetBytes(cachedIcal),
-                            contentType: ICalendarContentType,
-                            fileDownloadName: ICalendarFileName);
-
-                    // If not cached, handle the request.
-                    var result = await handler.Handle(request, cancellationToken);
-
-                    if (result is QueryResult.Success success)
+                    // One upstream round per cold key: concurrent requests for the same address wait for the first.
+                    // A failed lookup returns null (not cached) and leaves its result in `failure`.
+                    QueryResult? failure = null;
+                    var (calendar, hit) = await cache.GetOrCreateAsync(cacheKey, async ct =>
                     {
+                        var result = await handler.Handle(request, ct);
+                        if (result is not QueryResult.Success success)
+                        {
+                            failure = result;
+                            return null;
+                        }
+
                         var location = $"{request.StreetName} {request.HouseNumber}, {request.TownName}, Poland";
                         var calendarName = $"Harmonogram odpadów – {request.StreetName} {request.HouseNumber}, {request.TownName}";
-                        var icalContent = BuildCalendar(success.Entries, location, calendarName);
+
+                        string? icalContent;
+                        using (EcoTelemetry.Phase(EcoTelemetry.Phases.BuildCalendar))
+                            icalContent = BuildCalendar(success.Entries, location, calendarName);
 
                         if (icalContent is null)
-                            return TypedResults.Problem(detail: "Failed to serialize calendar.", statusCode: StatusCodes.Status500InternalServerError);
+                        {
+                            EcoTelemetry.Fail(EcoTelemetry.Outcomes.SerializeFailed, "Failed to serialize calendar.");
+                            failure = new QueryResult.Error("Failed to serialize calendar.");
+                            return null;
+                        }
 
-                        cache.Set(cacheKey, icalContent);
+                        return new CachedCalendar(icalContent, success.Entries.Count);
+                    }, cancellationToken);
+
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Cache, hit ? "hit" : "miss");
+
+                    if (calendar is not null)
+                    {
+                        EcoTelemetry.Tag(EcoTelemetry.Tags.ResultsCount, calendar.EntryCount);
+                        EcoTelemetry.Outcome(EcoTelemetry.Outcomes.Ok);
+                        logger.LogInformation("Calendar {TownName} / {StreetName} {HouseNumber}: {EntryCount} entries, cache {Cache}",
+                            request.TownName, request.StreetName, request.HouseNumber, calendar.EntryCount, hit ? "hit" : "miss");
 
                         return TypedResults.File(
-                            System.Text.Encoding.UTF8.GetBytes(icalContent),
+                            System.Text.Encoding.UTF8.GetBytes(calendar.Ical),
                             contentType: ICalendarContentType,
                             fileDownloadName: ICalendarFileName);
                     }
 
-                    return result switch
+                    logger.LogInformation("Calendar {TownName} / {StreetName} {HouseNumber}: {Result}",
+                        request.TownName, request.StreetName, request.HouseNumber, Describe(failure));
+
+                    return failure switch
                     {
                         QueryResult.ValidationFailed failed => TypedResults.ValidationProblem(failed.Errors),
                         QueryResult.NotFound notFound => TypedResults.Problem(detail: notFound.Message, statusCode: StatusCodes.Status400BadRequest),
@@ -86,6 +113,17 @@ internal class Endpoint
             .WithTags("Calendar")
             .WithName("GetEcoHarmonogram")
             .WithDescription("Returns the eco harmonogram collection calendar for a given address in iCalendar format.");
+
+    /// <summary>What is cached per address: the serialized calendar and its entry count (for logs and spans).</summary>
+    private sealed record CachedCalendar(string Ical, int EntryCount);
+
+    private static string Describe(QueryResult? result) => result switch
+    {
+        QueryResult.ValidationFailed failed => "validation failed (" + string.Join(", ", failed.Errors.Keys) + ")",
+        QueryResult.NotFound notFound => "not found: " + notFound.Message,
+        QueryResult.Error error => "error: " + error.Message,
+        _ => "error",
+    };
 
     private const string PolishTimeZone = "Europe/Warsaw";
 

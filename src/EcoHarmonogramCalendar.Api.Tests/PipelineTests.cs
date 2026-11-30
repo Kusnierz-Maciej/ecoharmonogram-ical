@@ -1,0 +1,186 @@
+using System.Diagnostics;
+using System.Net;
+using EcoHarmonogramApiClient;
+using EcoHarmonogramApiClient.Models.GetSchedulePeriods;
+using EcoHarmonogramApiClient.Models.GetSchedules;
+using EcoHarmonogramApiClient.Models.GetStreets;
+using EcoHarmonogramApiClient.Models.GetTowns;
+using EcoHarmonogramCalendar.Api.Infrastructure;
+using EcoHarmonogramCalendar.Api.Infrastructure.Logging;
+using EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
+using EcoHarmonogramCalendar.Api.Tests.Support;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Refit;
+
+namespace EcoHarmonogramCalendar.Api.Tests;
+
+/// <summary>
+/// The whole HTTP pipeline in memory (real middleware, logging and endpoints) with ecoharmonogram.pl mocked:
+/// the raw apiKey never reaches any log entry, health endpoints are public, upstream failures become 502, and the
+/// request span carries the business tags.
+/// </summary>
+[NotInParallel(nameof(PipelineTests))] // one ActivityListener per process
+public class PipelineTests
+{
+    private const string Key = "11111111-2222-3333-4444-555555555555";
+    private const string Town = "Testowo";
+    private const string Street = "Testowa";
+    private static readonly int Year = DateTime.Now.Year;
+
+    private readonly IEcoHarmonogramApi _api = Substitute.For<IEcoHarmonogramApi>();
+    private readonly CapturingLoggerProvider _logs = new();
+
+    private WebApplicationFactory<Program> CreateFactory() =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+        {
+            web.UseEnvironment("Production");
+            web.UseSetting("Security:ApiKeys:0", Key);
+            web.ConfigureServices(services =>
+            {
+                services.RemoveAll<IEcoHarmonogramApi>();
+                services.AddSingleton(_api);
+                services.AddSingleton<ILoggerProvider>(_logs);
+                // The factory adds its services after Program's, so wrap the capturing provider too (idempotent).
+                services.DecorateLoggerProvidersWithApiKeyRedaction();
+            });
+        });
+
+    private static string CalendarUrl(string town = Town, string? apiKey = Key) =>
+        $"/calendar?{(apiKey is null ? "" : $"apiKey={apiKey}&")}townName={Uri.EscapeDataString(town)}&streetName={Street}&houseNumber=1";
+
+    private void ConfigureHappyPath()
+    {
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [new Town { Id = 1, Name = Town }] });
+        _api.GetSchedulePeriodsAsync(Arg.Any<GetSchedulePeriodsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulePeriodsResponse
+            {
+                SchedulePeriods = [new SchedulePeriod { Id = 2, StartDate = $"{Year}-01-01", EndDate = $"{Year}-12-31", ChangeDate = $"{Year}-01-01 00:00:00" }],
+            });
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = 3, Name = Street }] });
+        _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulesResponse
+            {
+                ScheduleDescription = [new ScheduleDescription { Id = 1, Name = "BIO" }],
+                Schedules = [new Schedule { Id = 10, Year = Year, Month = 1, DaysRaw = "8;22", ScheduleDescriptionId = 1 }],
+            });
+    }
+
+    [Test]
+    public async Task Raw_apiKey_never_reaches_a_log_entry_and_the_client_id_does()
+    {
+        ConfigureHappyPath();
+        using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync(CalendarUrl());
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+
+        var clientId = ApiKeyRedactor.ClientId(Key, 8);
+        var logs = _logs.Logs.ToList();
+
+        await Assert.That(logs.Where(l => l.AllText.Contains(Key))).IsEmpty();
+        await Assert.That(logs.Any(l => l.Category == RedactingLogging.HostingCategory
+                                        && l.Message.Contains($"apiKey={clientId}"))).IsTrue();
+        await Assert.That(logs.Any(l => l.Message.StartsWith($"Calendar {Town} / {Street} 1: 2 entries, cache miss")
+                                        && l.Scopes.Contains($"Client:{clientId}"))).IsTrue();
+    }
+
+    [Test]
+    public async Task Missing_apiKey_is_401() =>
+        await Assert.That((await CreateFactory().CreateClient().GetAsync(CalendarUrl(apiKey: null))).StatusCode)
+            .IsEqualTo(HttpStatusCode.Unauthorized);
+
+    [Test]
+    public async Task Alive_needs_no_key_and_calls_no_upstream()
+    {
+        using var factory = CreateFactory();
+        var response = await factory.CreateClient().GetAsync(HealthEndpoints.AlivePath);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await _api.DidNotReceiveWithAnyArgs().GetTownsAsync(default!, default);
+        await Assert.That(_logs.Logs.Where(l => l.Category == RedactingLogging.HostingCategory)).IsEmpty();
+    }
+
+    [Test]
+    public async Task Health_reports_an_upstream_outage()
+    {
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException("down"));
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(HealthEndpoints.HealthPath);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
+    }
+
+    [Test]
+    public async Task Upstream_error_status_is_a_502_problem()
+    {
+        var upstream = await ApiException.Create(
+            new HttpRequestMessage(HttpMethod.Get, "https://www.ecoharmonogram.pl/api/api.php?action=getTowns"),
+            HttpMethod.Get, new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), new RefitSettings());
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(upstream);
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("ecoharmonogram.pl answered 503");
+    }
+
+    [Test]
+    public async Task Request_span_carries_business_tags_and_outcomes()
+    {
+        ConfigureHappyPath();
+        _api.GetTownsAsync(Arg.Is<GetTownsRequest>(r => r != null && r.TownName == "Nowhere"), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [] });
+
+        var spans = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = s => s.Name is "Microsoft.AspNetCore" or EcoTelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = a => { lock (spans) spans.Add(a); },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using var factory = CreateFactory();
+        var client = factory.CreateClient();
+        await client.GetAsync(CalendarUrl());
+        await client.GetAsync(CalendarUrl(town: "Nowhere"));
+
+        // TestServer can hand the response back before the request span stops: wait (briefly) for both.
+        List<Activity> requests = [];
+        for (var i = 0; i < 100 && requests.Count < 2; i++)
+        {
+            lock (spans) requests = spans.Where(s => s.Source.Name == "Microsoft.AspNetCore").ToList();
+            if (requests.Count < 2) await Task.Delay(20);
+        }
+        var ok = requests.Single(s => (string?)s.GetTagItem(EcoTelemetry.Tags.Town) == Town);
+        var notFound = requests.Single(s => (string?)s.GetTagItem(EcoTelemetry.Tags.Town) == "Nowhere");
+
+        await Assert.That(ok.GetTagItem(EcoTelemetry.Tags.Outcome)).IsEqualTo(EcoTelemetry.Outcomes.Ok);
+        await Assert.That(ok.GetTagItem(EcoTelemetry.Tags.Client)).IsEqualTo(ApiKeyRedactor.ClientId(Key, 8));
+        await Assert.That(ok.GetTagItem(EcoTelemetry.Tags.ResultsCount)).IsEqualTo(2);
+        await Assert.That(ok.GetTagItem(EcoTelemetry.Tags.Cache)).IsEqualTo("miss");
+        await Assert.That(notFound.GetTagItem(EcoTelemetry.Tags.Outcome)).IsEqualTo(EcoTelemetry.Outcomes.TownNotFound);
+        await Assert.That(notFound.Status).IsEqualTo(ActivityStatusCode.Error);
+
+        string[] phases;
+        lock (spans) phases = spans.Where(s => s.TraceId == ok.TraceId && s.Source.Name == EcoTelemetry.SourceName)
+            .Select(s => s.OperationName).Order().ToArray();
+        await Assert.That(phases).IsEquivalentTo(new[]
+        {
+            EcoTelemetry.Phases.BuildCalendar, EcoTelemetry.Phases.Period, EcoTelemetry.Phases.Schedules,
+            EcoTelemetry.Phases.Street, EcoTelemetry.Phases.Town,
+        });
+    }
+}
