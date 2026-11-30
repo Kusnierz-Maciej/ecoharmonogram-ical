@@ -1,0 +1,132 @@
+name: Verify ecoharmonogram.pl API contract compatibility
+
+# Nightly: does the latest released version still work against the live ecoharmonogram.pl API?
+# Runs the live contract tests (category LiveApi, docs/API-NOTES.md "Contracts guarded by live tests") of the latest
+# v* tag, not main: the question is whether what's deployed still works. A failure opens (or comments on) one issue
+# labelled api-contract-compatibility; the next passing scheduled run closes it. Warnings from passing tests (a new
+# waste type, the app's API disagreeing with api.php) become annotations and lines in the run summary.
+# No secrets: the API is public. About 120 light requests per run, through the client's rate limit.
+
+on:
+  schedule:
+    - cron: '40 3 * * *'
+      timezone: "Europe/Warsaw"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Tag, branch or SHA to test (default: latest v* tag)'
+        required: false
+
+concurrency:
+  group: api-contract-compatibility
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  verify-contract:
+    name: Verify API contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve ref to test
+        id: ref
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref="$INPUT_REF"
+          if [ -z "$ref" ]; then
+            # Default: the latest release tag (this repo releases by tag, see CLAUDE.md "Versioning").
+            ref=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+          fi
+          if [ -z "$ref" ]; then echo "No v* tag found"; exit 1; fi
+          git checkout --detach "$ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Testing **$ref** ($(git rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
+          # Releases before the live contract tests existed (v1.3.0 and older) have nothing to run: say so and
+          # stop green, rather than report an API change that isn't one.
+          if [ ! -d src/EcoHarmonogramApiClient.Tests/Live ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No live tests::$ref predates the live contract tests; nothing to verify until the next release."
+            echo "- ℹ️ $ref predates the live contract tests: skipped." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/setup-dotnet@v6
+        if: steps.ref.outputs.skip != 'true'
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run live API tests
+        id: tests
+        if: steps.ref.outputs.skip != 'true'
+        env:
+          LIVE_API_WARNINGS: ${{ runner.temp }}/live-api-warnings.txt
+        run: |
+          set -o pipefail
+          dotnet test --project src/EcoHarmonogramApiClient.Tests --treenode-filter '/**[Category=LiveApi]' \
+            | tee "$RUNNER_TEMP/live-api.log"
+
+      - name: Report results
+        if: always() && steps.ref.outputs.skip != 'true'
+        run: |
+          log="$RUNNER_TEMP/live-api.log"
+          warnings="$RUNNER_TEMP/live-api-warnings.txt"
+          {
+            echo
+            echo '### Live API tests'
+            echo
+            if [ -f "$log" ]; then
+              echo '```'
+              grep -E '^\s*(total|failed|succeeded|skipped|duration):' "$log" || echo "(no test summary: see the log)"
+              echo '```'
+              if grep -qE '^failed ' "$log"; then
+                echo
+                echo '**Failed:**'
+                grep -E '^failed ' "$log" | sed -E 's/^failed (.*)$/- `\1`/'
+              fi
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -s "$warnings" ]; then
+            while IFS= read -r line; do echo "::warning title=Live API test::$line"; done < "$warnings"
+          fi
+
+      - name: Open or update issue on failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_REF: ${{ steps.ref.outputs.ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create api-contract-compatibility --color D93F0B --description "Scheduled API contract compatibility failures" 2>/dev/null || true
+          failed=$(grep -E '^failed ' "$RUNNER_TEMP/live-api.log" 2>/dev/null | sed -E 's/^failed (.*)$/- `\1`/' || true)
+          body="Scheduled run failed on $TESTED_REF: $RUN_URL
+
+          ${failed:-No test summary: the run failed before or outside the tests (see the log).}
+
+          What to do: docs/API-NOTES.md (each failing test is a row of \"Contracts guarded by live tests\"); investigate with the sandbox (CLAUDE.md)."
+          existing=$(gh issue list --label api-contract-compatibility --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh issue create --title "ecoharmonogram.pl API contract compatibility check failing" \
+              --label api-contract-compatibility --body "$body"
+          else
+            gh issue comment "$existing" --body "$body"
+          fi
+
+      - name: Close issue once passing again
+        if: success() && github.event_name == 'schedule' && steps.ref.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_REF: ${{ steps.ref.outputs.ref }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list --label api-contract-compatibility --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Passing again on $TESTED_REF: $RUN_URL"
+          fi
