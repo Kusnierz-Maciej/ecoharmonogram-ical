@@ -1,5 +1,6 @@
 namespace EcoHarmonogramApiClient.Models.GetSchedules;
 
+/// <summary>The street the schedule belongs to. Not used.</summary>
 public class ScheduleStreet
 {
     public int Id { get; init; }

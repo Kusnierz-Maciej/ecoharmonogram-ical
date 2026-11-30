@@ -17,29 +17,38 @@ public static class ServiceCollectionExtensions
     /// </summary>
     public const string HttpClientName = "EcoHarmonogram";
 
-    public static IServiceCollection AddEcoHarmonogramApiClient(this IServiceCollection services)
-        => services.AddEcoHarmonogramApiClient(client => client.BaseAddress = new Uri(DefaultBaseUrl));
-
     /// <summary>
     /// Registers <see cref="IEcoHarmonogramApi"/> behind the shared <see cref="EcoHarmonogramRateLimiter"/>.
     /// The limit uses <see cref="EcoHarmonogramRateLimitOptions"/> defaults; bind the <c>RateLimit</c> section onto
     /// those options to change them (validated at start).
     /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configureClient">
+    /// Optional hook run last on the client builder, so handlers it adds sit <b>innermost</b> (after the rate
+    /// limiter): the sandbox attaches its dumping handler here and sees each physical send.
+    /// </param>
     public static IServiceCollection AddEcoHarmonogramApiClient(
         this IServiceCollection services,
-        Action<HttpClient> configureClient)
+        Action<IHttpClientBuilder>? configureClient = null)
     {
         services.AddOptions<EcoHarmonogramRateLimitOptions>().ValidateOnStart();
         services.TryAddEnumerable(ServiceDescriptor
             .Singleton<IValidateOptions<EcoHarmonogramRateLimitOptions>, EcoHarmonogramRateLimitOptionsValidator>());
         services.TryAddSingleton<EcoHarmonogramRateLimiter>();
 
-        services
+        var builder = services
             .AddRefitClient<IEcoHarmonogramApi>(settings: null, httpClientName: HttpClientName)
-            .ConfigureHttpClient(configureClient)
-            // Outermost handler: a call waits for a token before anything else happens.
-            .AddResilienceHandler(RateLimitPipeline, (pipeline, context) =>
-                pipeline.AddRateLimiter(context.ServiceProvider.GetRequiredService<EcoHarmonogramRateLimiter>().Limiter));
+            .ConfigureHttpClient(client => client.BaseAddress = new Uri(DefaultBaseUrl));
+
+        // Outermost handler: a call waits for a token before anything else happens.
+        builder.AddResilienceHandler(RateLimitPipeline, (pipeline, context) =>
+            pipeline.AddRateLimiter(context.ServiceProvider.GetRequiredService<EcoHarmonogramRateLimiter>().Limiter));
+
+        // The API's only error signal is an empty 200 body: name it before Refit fails to deserialize it.
+        services.TryAddTransient<EmptyResponseHandler>();
+        builder.AddHttpMessageHandler<EmptyResponseHandler>();
+
+        configureClient?.Invoke(builder);
 
         return services;
     }

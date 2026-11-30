@@ -1,5 +1,6 @@
 namespace EcoHarmonogramApiClient.Models.GetStreets;
 
+/// <summary>The search echoed back. Not used.</summary>
 public class StreetsSearch
 {
     public int SchedulePeriodId { get; init; }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using EcoHarmonogramApiClient;
 using EcoHarmonogramApiClient.Models.GetSchedulePeriods;
 using EcoHarmonogramApiClient.Models.GetSchedules;
@@ -163,6 +164,9 @@ public class HandlerTests
             {
                 Streets = [new Street { Id = 1, Name = StreetName }, new Street { Id = 2, Name = StreetName }]
             });
+        // Different schedules per street: identical ones resolve without a choice (see the side tests).
+        ScheduleForStreet(1, "8");
+        ScheduleForStreet(2, "9");
 
         var result = await CreateHandler().Handle(ValidRequest());
 
@@ -224,5 +228,386 @@ public class HandlerTests
         await _api.Received().GetStreetsAsync(
             Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 2),
             Arg.Any<CancellationToken>());
+    }
+
+    // ── Regressions from the 2026-11-30 probes (docs/API-NOTES.md) ────────────────────────────────────────────
+
+    private sealed class FixedTime(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    [Test]
+    public async Task Today_is_the_Polish_date_not_the_servers()
+    {
+        // 23:30 UTC on 31 Dec is already 1 Jan in Poland: the new year's period is the active one.
+        ConfigureHappyPath();
+        _api.GetSchedulePeriodsAsync(Arg.Any<GetSchedulePeriodsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulePeriodsResponse
+            {
+                SchedulePeriods =
+                [
+                    new SchedulePeriod { Id = 1, StartDate = "2026-01-01", EndDate = "2026-12-31", ChangeDate = "2026-01-01 00:00:00" },
+                    new SchedulePeriod { Id = 2, StartDate = "2027-01-01", EndDate = "2027-12-31", ChangeDate = "2026-11-01 00:00:00" }
+                ]
+            });
+        var handler = new Handler(NullLogger<Handler>.Instance, new RequestValidator(), _api,
+            new FixedTime(new DateTimeOffset(2026, 12, 31, 23, 30, 0, TimeSpan.Zero)));
+
+        await handler.Handle(ValidRequest());
+
+        await _api.Received().GetStreetsAsync(
+            Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Api_dates_parse_whatever_the_current_culture()
+    {
+        // DateOnly.Parse("2026-01-01") reads the year in the culture's calendar (ar-SA: Um Al-Qura) and fails;
+        // the API's formats are fixed, so parsing must not depend on the server's culture.
+        ConfigureHappyPath();
+        var previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("ar-SA");
+        try
+        {
+            var result = await CreateHandler().Handle(ValidRequest());
+            await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Test]
+    public async Task Town_typed_without_diacritics_resolves_a_single_match()
+    {
+        // getTowns matches without diacritics ("Tarnowskie Gory" returns "Tarnowskie Góry"); so does the Handler.
+        ConfigureHappyPath();
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [new Town { Id = TownId, Name = "Tarnowskie Góry" }, new Town { Id = 9, Name = "Tarnowskie Góry Stare" }] });
+
+        var result = await CreateHandler().Handle(ValidRequest() with { TownName = "tarnowskie gory" });
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await _api.Received().GetSchedulePeriodsAsync(
+            Arg.Is<GetSchedulePeriodsRequest>(r => r != null && r.TownId == TownId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Exact_town_name_wins_over_a_diacritics_only_match()
+    {
+        ConfigureHappyPath();
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse { Towns = [new Town { Id = 7, Name = "Łask" }, new Town { Id = TownId, Name = "Lask" }] });
+
+        await CreateHandler().Handle(ValidRequest() with { TownName = "Lask" });
+
+        await _api.Received().GetSchedulePeriodsAsync(
+            Arg.Is<GetSchedulePeriodsRequest>(r => r != null && r.TownId == TownId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Ambiguous_town_message_names_the_districts()
+    {
+        // 578 town names occur more than once (Dąbrowa x18); say where, so the answer is actionable.
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse
+            {
+                Towns =
+                [
+                    new Town { Id = 1, Name = TownName, District = "Śrem", Province = "Wielkopolskie" },
+                    new Town { Id = 2, Name = TownName, District = "Sieradz", Province = "Łódzkie" }
+                ]
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("Śrem, Wielkopolskie");
+        await Assert.That(notFound.Message).Contains("Sieradz, Łódzkie");
+        await Assert.That(notFound.Message).Contains("district= with one of: srem (Śrem, Wielkopolskie), sieradz (Sieradz, Łódzkie)");
+    }
+
+    [Test]
+    public async Task Ambiguous_street_message_names_the_property_types()
+    {
+        // Villages often return the same street twice, split by "sides" (residents / businesses).
+        ConfigureHappyPath();
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse
+            {
+                Streets =
+                [
+                    new Street { Id = 1, Name = StreetName, Sides = "nieruchomości zamieszkałe" },
+                    new Street { Id = 2, Name = StreetName, Sides = "firmy" }
+                ]
+            });
+        ScheduleForStreet(1, "8");
+        ScheduleForStreet(2, "9");
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("Multiple streets");
+        await Assert.That(notFound.Message).Contains("nieruchomości zamieszkałe; firmy");
+        await Assert.That(notFound.Message).Contains("side= with one of: nieruchomosci_zamieszkale, firmy");
+    }
+
+    [Test]
+    public async Task Day_the_month_does_not_have_is_skipped_not_fatal()
+    {
+        ConfigureHappyPath();
+        _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulesResponse
+            {
+                ScheduleDescription = [new ScheduleDescription { Id = 1, Name = "BIO" }],
+                Schedules = [new Schedule { Id = 10, Year = 2026, Month = 2, DaysRaw = "10;30", ScheduleDescriptionId = 1 }]
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.Select(e => e.Date)).IsEquivalentTo(new[] { new DateOnly(2026, 2, 10) });
+    }
+
+    // ── district, side, exclude keys (2026-11-30) ─────────────────────────────────────────────────────────────
+
+    /// <summary>getSchedules for one street id answers one BIO row in January on the given days.</summary>
+    private void ScheduleForStreet(int streetId, string days) =>
+        _api.GetSchedulesAsync(Arg.Is<GetSchedulesRequest>(r => r != null && r.StreetId == streetId), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulesResponse
+            {
+                ScheduleDescription = [new ScheduleDescription { Id = 1, Name = "BIO" }],
+                Schedules = [new Schedule { Id = streetId, Year = Year, Month = 1, DaysRaw = days, ScheduleDescriptionId = 1 }]
+            });
+
+    private void TwoTownsNamedTestowo(string secondDistrict = "Sieradz") =>
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetTownsResponse
+            {
+                Towns =
+                [
+                    new Town { Id = 1, Name = TownName, District = "Śrem", Province = "Wielkopolskie" },
+                    new Town { Id = TownId, Name = TownName, District = secondDistrict, Province = "Łódzkie" }
+                ]
+            });
+
+    [Test]
+    [Arguments("Sieradz")]
+    [Arguments("sieradz")]
+    [Arguments(" SIERADZ ")]
+    public async Task District_picks_one_of_towns_sharing_a_name(string district)
+    {
+        ConfigureHappyPath();
+        TwoTownsNamedTestowo();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { District = district });
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await _api.Received().GetSchedulePeriodsAsync(
+            Arg.Is<GetSchedulePeriodsRequest>(r => r != null && r.TownId == TownId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task District_ignores_polish_characters()
+    {
+        ConfigureHappyPath();
+        TwoTownsNamedTestowo(secondDistrict: "Łódź");
+
+        var result = await CreateHandler().Handle(ValidRequest() with { District = "lodz" });
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+    }
+
+    [Test]
+    public async Task District_matching_no_town_returns_NotFound_listing_where_it_exists()
+    {
+        ConfigureHappyPath();
+        TwoTownsNamedTestowo();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { District = "Kraków" });
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("No town 'Testowo' in district 'Kraków'");
+        await Assert.That(notFound.Message).Contains("srem (Śrem, Wielkopolskie)");
+    }
+
+    [Test]
+    public async Task District_must_match_even_a_single_town()
+    {
+        // A district that doesn't fit means the user meant another town: don't silently answer for this one.
+        ConfigureHappyPath();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { District = "Kraków" });
+
+        await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+    }
+
+    [Test]
+    public async Task Towns_sharing_name_and_district_stay_an_error()
+    {
+        ConfigureHappyPath();
+        TwoTownsNamedTestowo(secondDistrict: "Śrem");
+
+        var result = await CreateHandler().Handle(ValidRequest() with { District = "Śrem" });
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("Multiple towns");
+        await Assert.That(notFound.Message).Contains("share the district");
+    }
+
+    private void TwoPropertyTypes() =>
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse
+            {
+                Streets =
+                [
+                    new Street { Id = 1, Name = StreetName, Sides = "nieruchomości zamieszkałe" },
+                    new Street { Id = 2, Name = StreetName, Sides = "firmy" }
+                ]
+            });
+
+    [Test]
+    public async Task Single_street_needs_no_side_and_ignores_one()
+    {
+        // The user's address has no choice in the app: a side passed anyway must not break the calendar.
+        ConfigureHappyPath();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { Side = "firmy" });
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+    }
+
+    [Test]
+    public async Task Property_types_with_the_same_schedule_need_no_side()
+    {
+        ConfigureHappyPath();
+        TwoPropertyTypes();
+        ScheduleForStreet(1, "8;22");
+        ScheduleForStreet(2, "22;8");
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.Count).IsEqualTo(2);
+        // Both were compared; the first one's schedule is reused, not fetched again.
+        await _api.Received(1).GetSchedulesAsync(Arg.Is<GetSchedulesRequest>(r => r != null && r.StreetId == 1), Arg.Any<CancellationToken>());
+        await _api.Received(1).GetSchedulesAsync(Arg.Is<GetSchedulesRequest>(r => r != null && r.StreetId == 2), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    [Arguments("firmy", 2)]
+    [Arguments("FIRMY", 2)]
+    [Arguments("nieruchomosci zamieszkale", 1)]
+    [Arguments("nieruchomości_zamieszkałe", 1)]
+    [Arguments("zamieszkale", 1)]
+    public async Task Side_picks_the_property_type(string side, int expectedStreetId)
+    {
+        ConfigureHappyPath();
+        TwoPropertyTypes();
+        ScheduleForStreet(1, "8");
+        ScheduleForStreet(2, "9");
+
+        var result = await CreateHandler().Handle(ValidRequest() with { Side = side });
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await _api.Received(1).GetSchedulesAsync(
+            Arg.Is<GetSchedulesRequest>(r => r != null && r.StreetId == expectedStreetId), Arg.Any<CancellationToken>());
+        await _api.DidNotReceive().GetSchedulesAsync(
+            Arg.Is<GetSchedulesRequest>(r => r != null && r.StreetId != expectedStreetId), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Side_matching_none_returns_NotFound_listing_the_choices()
+    {
+        ConfigureHappyPath();
+        TwoPropertyTypes();
+
+        var result = await CreateHandler().Handle(ValidRequest() with { Side = "bloki" });
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("side 'bloki' matches none");
+        await Assert.That(notFound.Message).Contains("nieruchomosci_zamieszkale, firmy");
+    }
+
+    [Test]
+    public async Task Too_many_street_entries_are_not_compared()
+    {
+        ConfigureHappyPath();
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse
+            {
+                Streets = Enumerable.Range(1, Handler.MaxStreetsToCompare + 1)
+                    .Select(i => new Street { Id = i, Name = StreetName, Sides = $"typ {i}" }).ToList()
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await _api.DidNotReceiveWithAnyArgs().GetSchedulesAsync(default!, default);
+    }
+
+    [Test]
+    [Arguments("odpady_segregowane")]
+    [Arguments("Odpady Segregowane")]
+    [Arguments("segregowane")]
+    [Arguments("SEGREG")]
+    public async Task Exclude_matches_any_part_of_the_name_ignoring_case_and_punctuation(string exclude)
+    {
+        ConfigureHappyPath();
+
+        var result = await CreateHandler().Handle(ValidRequest(exclude: exclude));
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.All(e => e.Title == "BIO")).IsTrue();
+        await Assert.That(success.Entries.Count).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Exclude_reaches_a_name_containing_a_comma()
+    {
+        // A real waste type (Odrowąż, 2026-11-30) is named "Wielkogabaryty, ZSEiE oraz odzież i tekstylia"; the
+        // comma splits exclude= tokens, so any part of the name must be enough.
+        ConfigureHappyPath();
+        _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulesResponse
+            {
+                ScheduleDescription =
+                [
+                    new ScheduleDescription { Id = 1, Name = "BIO" },
+                    new ScheduleDescription { Id = 2, Name = "Wielkogabaryty, ZSEiE oraz odzież i tekstylia" }
+                ],
+                Schedules =
+                [
+                    new Schedule { Id = 10, Year = Year, Month = 1, DaysRaw = "8", ScheduleDescriptionId = 1 },
+                    new Schedule { Id = 11, Year = Year, Month = 1, DaysRaw = "16", ScheduleDescriptionId = 2 }
+                ]
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest(exclude: "odziez i tekstylia"));
+
+        var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await Assert.That(success!.Entries.Select(e => e.Title)).IsEquivalentTo(new[] { "BIO" });
+    }
+
+    [Test]
+    public async Task Unknown_street_name_is_not_found_not_the_whole_town()
+    {
+        // getStreets answers an unmatched name with type 1 and every street of the town (Dąbrowa near Śrem has no
+        // street "Dąbrowa": 11 entries came back). That is "no such street", not 11 candidates.
+        ConfigureHappyPath();
+        _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetStreetsResponse
+            {
+                Type = Handler.StreetNameNotFound,
+                Streets = [new Street { Id = 1, Name = "Dębowa" }, new Street { Id = 2, Name = "Leśna" }]
+            });
+
+        var result = await CreateHandler().Handle(ValidRequest());
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("No street found");
+        await _api.DidNotReceiveWithAnyArgs().GetSchedulesAsync(default!, default);
     }
 }

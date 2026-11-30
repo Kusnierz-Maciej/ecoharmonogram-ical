@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=11341&streetName=Rynek&number=4"
+  url: "{{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=11918&streetName=Rynek&number=4"
   params:
     - name: action
       value: getStreets
@@ -14,7 +14,7 @@ http:
       value: "4549"
       type: query
     - name: schedulePeriodId
-      value: "11341"
+      value: "11918"
       type: query
     - name: streetName
       value: Rynek

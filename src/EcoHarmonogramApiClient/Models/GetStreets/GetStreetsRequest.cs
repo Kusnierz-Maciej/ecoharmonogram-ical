@@ -2,6 +2,7 @@ using Refit;
 
 namespace EcoHarmonogramApiClient.Models.GetStreets;
 
+/// <summary><c>getStreets</c> parameters (docs/API-NOTES.md#getstreets). A blank or unknown street name returns the town-wide list (<see cref="GetStreetsResponse.Type"/> 1).</summary>
 public class GetStreetsRequest
 {
     [AliasAs("townId")]

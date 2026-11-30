@@ -19,6 +19,26 @@ internal record Request
     [FromQuery]
     public string? HouseNumber { get; init; }
 
+    /// <summary>
+    /// Optional: the town's gmina, when several towns share the name (578 names do). Matched by <see cref="NameKey"/>:
+    /// "Śrem", "srem" and "SREM" are the same.
+    /// </summary>
+    [FromQuery]
+    public string? District { get; init; }
+
+    /// <summary>
+    /// Optional: the property type ("sides", e.g. <c>firmy</c>, <c>bloki</c>, <c>nieruchomosci_zamieszkale</c>), when
+    /// the address has several with different schedules. Ignored when there is nothing to choose. Matched by
+    /// <see cref="NameKey"/>; a unique part is enough (<c>zamieszkale</c>).
+    /// </summary>
+    [FromQuery]
+    public string? Side { get; init; }
+
+    /// <summary>
+    /// Optional: comma-separated waste types to leave out. A token drops every type whose <see cref="NameKey"/>
+    /// contains it (case, Polish characters, spaces and punctuation don't matter): <c>zmieszane</c> drops
+    /// "ODPADY ZMIESZANE"; <c>zielone</c> drops "ODPADY ZIELONE" and "ODPADY ZIELONE I BIODEGRADOWALNE".
+    /// </summary>
     [FromQuery]
     public string? Exclude { get; init; }
 }
@@ -52,8 +72,11 @@ internal class Endpoint
                     EcoTelemetry.Tag(EcoTelemetry.Tags.Street, request.StreetName);
                     EcoTelemetry.Tag(EcoTelemetry.Tags.HouseNumber, request.HouseNumber);
                     EcoTelemetry.Tag(EcoTelemetry.Tags.Exclude, request.Exclude);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.District, request.District);
+                    EcoTelemetry.Tag(EcoTelemetry.Tags.Side, request.Side);
 
-                    var cacheKey = $"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:{request.Exclude}".ToLowerInvariant();
+                    var cacheKey = ($"calendar:{request.TownName}:{request.StreetName}:{request.HouseNumber}:" +
+                                    $"{NameKey.Of(request.District)}:{NameKey.Of(request.Side)}:{request.Exclude}").ToLowerInvariant();
 
                     // One upstream round per cold key: concurrent requests for the same address wait for the first.
                     // A failed lookup returns null (not cached) and leaves its result in `failure`.

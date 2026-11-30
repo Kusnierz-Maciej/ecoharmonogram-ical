@@ -5,16 +5,16 @@ info:
 
 http:
   method: GET
-  url: "{{BaseUrl}}?action=getSchedules&schedulePeriodId=11341&streetId=30498847"
+  url: "{{BaseUrl}}?action=getSchedules&schedulePeriodId=11918&streetId=32623808"
   params:
     - name: action
       value: getSchedules
       type: query
     - name: schedulePeriodId
-      value: "11341"
+      value: "11918"
       type: query
     - name: streetId
-      value: "30498847"
+      value: "32623808"
       type: query
   body:
     type: form-urlencoded

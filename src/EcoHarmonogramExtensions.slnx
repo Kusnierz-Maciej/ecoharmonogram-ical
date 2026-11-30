@@ -8,4 +8,7 @@
     <Project Path="EcoHarmonogramCalendar.Api.Tests/EcoHarmonogramCalendar.Api.Tests.csproj" />
   </Folder>
   <Project Path="EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj" />
+  <Folder Name="/Tools/">
+    <Project Path="EcoHarmonogram.Sandbox/EcoHarmonogram.Sandbox.csproj" />
+  </Folder>
 </Solution>

@@ -1,21 +1,22 @@
+# ecoharmonogram.pl legacy API (api.php). What each action does: docs/API-NOTES.md.
+# Ids as of 2026-11-30 (periods are per calendar year: refresh 2. and use its id in 3./4. after New Year).
+# Every answer is 200 text/html with a UTF-8 BOM; an error is an empty body.
 @BaseUrl = https://www.ecoharmonogram.pl/api/api.php
 
-### 1. Get Towns
+### 1. Get Towns (fuzzy: case/diacritics-insensitive substring; empty name = all ~7,000 towns, 1.3 MB)
 GET {{BaseUrl}}?action=getTowns&townName=Tarnowskie Góry
-
-###
 
 ### 2. Get Schedule Periods
 GET {{BaseUrl}}?action=getSchedulePeriods&townId=4549
 
-###
-
 ### 3. Get Streets
-GET {{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=11341&streetName=Rynek&number=4
+GET {{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=11918&streetName=Rynek&number=4
 
-###
+### 4. Get Schedules
+GET {{BaseUrl}}?action=getSchedules&streetId=32623808&schedulePeriodId=11918
 
-### 4. Get Schedule
-GET {{BaseUrl}}?action=getSchedules&streetId=30498847&schedulePeriodId=11341
+### 5. Get Towns For Community (not used by the app)
+GET {{BaseUrl}}?action=getTownsForCommunity&communityId=216
 
-###
+### 6. Error example: unknown period -> 200 with an empty (BOM-only) body
+GET {{BaseUrl}}?action=getStreets&townId=4549&schedulePeriodId=999999999&streetName=Rynek&number=4

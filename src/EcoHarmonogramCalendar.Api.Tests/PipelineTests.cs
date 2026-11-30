@@ -137,6 +137,62 @@ public class PipelineTests
     }
 
     [Test]
+    public async Task Upstream_empty_response_is_a_502_problem_naming_the_action()
+    {
+        // api.php's only error signal is an empty 200 body (docs/API-NOTES.md, "Errors"); the client names it.
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(AsRefitThrowsIt(new EcoHarmonogramEmptyResponseException("getTowns")));
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("empty response to getTowns");
+    }
+
+    [Test]
+    public async Task Upstream_network_failure_wrapped_by_refit_is_a_502_problem()
+    {
+        // Regression: Refit 13 wraps HttpRequestException in ApiRequestException (not an ApiException), which used to
+        // fall through to a 500 with an error log.
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(AsRefitThrowsIt(new HttpRequestException("Name or service not known")));
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("could not be reached");
+    }
+
+    /// <summary>What the real Refit client throws when the HTTP pipeline fails: the cause wrapped in ApiRequestException.</summary>
+    private static ApiRequestException AsRefitThrowsIt(Exception cause) =>
+        new(new HttpRequestMessage(HttpMethod.Get, "https://www.ecoharmonogram.pl/api/api.php?action=getTowns"),
+            HttpMethod.Get, new RefitSettings(), cause);
+
+    [Test]
+    public async Task Upstream_unreadable_200_is_a_502_problem_not_answered_200()
+    {
+        // Refit reports a body it can't deserialize as an ApiException carrying the 200: that is a changed payload,
+        // and "ecoharmonogram.pl answered 200 OK" would read like nonsense.
+        // Built the way Refit builds it (the overload with a message, which accepts a 2xx response).
+        var upstream = await ApiException.Create(
+            "An error occured deserializing the response.",
+            new HttpRequestMessage(HttpMethod.Get, "https://www.ecoharmonogram.pl/api/api.php?action=getTowns"),
+            HttpMethod.Get, new HttpResponseMessage(HttpStatusCode.OK), new RefitSettings(),
+            new System.Text.Json.JsonException("The input does not contain any JSON tokens."));
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(upstream);
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
+        var body = await response.Content.ReadAsStringAsync();
+        await Assert.That(body).Contains("could not be read");
+        await Assert.That(body).DoesNotContain("answered 200");
+    }
+
+    [Test]
     public async Task Request_span_carries_business_tags_and_outcomes()
     {
         ConfigureHappyPath();

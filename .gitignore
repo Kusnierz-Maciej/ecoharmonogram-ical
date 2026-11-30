@@ -57,3 +57,6 @@ TestResult.xml
 nunit-*.xml
 
 **/.DS_Store
+
+# Sandbox dumps: full wire traffic, local only
+src/EcoHarmonogram.Sandbox/out/
