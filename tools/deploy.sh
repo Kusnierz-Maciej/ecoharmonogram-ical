@@ -7,7 +7,8 @@
 # Steps:
 #   1. dotnet publish /t:PublishContainer straight to a tar (ContainerArchiveOutputPath; image tags v<version> + latest)
 #   2. copy it to the NAS's /tmp over plain ssh (the NAS has no SFTP, so no scp; /tmp there is tmpfs = RAM)
-#   3. on the NAS (asks for the sudo password once): docker load, delete the tar, `docker compose up -d` in
+#   3. on the NAS (asks for the sudo password once): docker load, delete the tar, then either waits for you to
+#      Build the project in Container Manager (MANUAL_RECREATE=true, default) or runs `docker compose up -d` in
 #      /volume1/docker/<project> (recreates the container on the new image), remove the replaced image,
 #      wait for the healthcheck
 #   4. check /health from here
@@ -43,6 +44,15 @@ HOST=${DEPLOY_HOST:-nas}
 PROJECT=ecoharmonogram-calendar
 NAS_DIR=/volume1/docker/$PROJECT
 HEALTH_URL=${HEALTH_URL:-http://192.168.0.10:9010/health}
+# true: after loading the image, the script asks you to recreate the container in Container Manager
+# (stop the project, delete the container — Build does nothing while it exists — then Action → Build)
+# and waits until it runs on the new image.
+# Container Manager then keeps an accurate view; a command-line recreate (`docker compose up -d`) leaves a
+# stale "<id>_ecoharmonogram-calendar" entry in its UI that only a Container Manager restart clears.
+# false: the script recreates the container itself with `docker compose up -d`. Override per run:
+# MANUAL_RECREATE=false tools/deploy.sh
+MANUAL_RECREATE=${MANUAL_RECREATE:-true}
+MANUAL_TIMEOUT_MIN=10
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CSPROJ=$ROOT/src/EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj
@@ -85,8 +95,30 @@ ssh -t "$HOST" "bash -c '
   sudo \$D load -i $REMOTE_TAR; rc=\$?
   rm -f $REMOTE_TAR
   [ \$rc -eq 0 ] || { echo \"docker load failed\"; exit \$rc; }
-  sudo \$D compose -p $PROJECT up -d || exit 1
   new=\$(sudo \$D image inspect -f {{.Id}} $PROJECT:latest)
+  if [ $MANUAL_RECREATE = true ]; then
+    # Wait until the container runs on the newly loaded image (Container Manager recreates it).
+    on_new() { [ \"\$(sudo \$D inspect -f {{.Image}} $PROJECT 2>/dev/null)\" = \"\$new\" ] &&
+               [ \"\$(sudo \$D inspect -f {{.State.Running}} $PROJECT 2>/dev/null)\" = true ]; }
+    if on_new; then
+      echo \"container already runs this image, nothing to recreate\"
+    else
+      echo
+      echo \">>> Now in Container Manager (Build does nothing while the old container exists):\"
+      echo \">>>   1. Project → $PROJECT → Stop\"
+      echo \">>>   2. Container → $PROJECT → Action → Delete\"
+      echo \">>>   3. Project → $PROJECT → Action → Build\"
+      echo \">>> Waiting up to $MANUAL_TIMEOUT_MIN min for the container to run on the new image...\"
+      end=\$(( \$(date +%s) + $MANUAL_TIMEOUT_MIN * 60 ))
+      until on_new; do
+        [ \$(date +%s) -lt \$end ] || { echo; echo \"timed out: container is not running on the new image\"; exit 1; }
+        printf .; sleep 3
+      done
+      echo \" recreated on the new image\"
+    fi
+  else
+    sudo \$D compose -p $PROJECT up -d || exit 1
+  fi
   if [ -n \"\$old\" ] && [ \"\$old\" != \"\$new\" ]; then
     sudo \$D rmi \$old >/dev/null 2>&1 && echo \"removed old image \${old:7:12}\"
   fi

@@ -52,9 +52,17 @@ tools/deploy.sh
 
 It builds the image with the .NET SDK straight to `bin/ecoharmonogram-calendar-v<version>.tar` (no Docker needed on
 the Mac), copies it to the NAS's `/tmp` over plain `ssh` (the NAS has no SFTP, so no `scp`; `/tmp` there is tmpfs,
-i.e. RAM), then on the NAS — asking for the `sudo` password once — runs `docker load`, deletes the tar,
-`docker compose -p ecoharmonogram-calendar up -d`, removes the replaced image and waits for the healthcheck. It ends
-by calling `/health`. It warns when the working tree is dirty or HEAD has no tag.
+i.e. RAM), then on the NAS — asking for the `sudo` password once — runs `docker load` and deletes the tar.
+
+Next it asks you to recreate the container in Container Manager — **Stop** the project, **delete** the
+`ecoharmonogram-calendar` container (Build does nothing while the old container exists), then **Action → Build** —
+and waits (up to 10 min) until the container runs on the new image; the script then carries on by itself. Recreating from
+Container Manager keeps its UI accurate; a command-line recreate leaves a stale `<id>_ecoharmonogram-calendar` entry
+("Container undefined does not exist") that only a Container Manager restart clears. To let the script recreate the
+container itself instead: `MANUAL_RECREATE=false tools/deploy.sh` (or change the default at the top of the script).
+
+Finally it removes the replaced image, waits for the healthcheck and calls `/health`. It warns when the working tree
+is dirty or HEAD has no tag.
 
 Why not Container Manager's *Image → Add from file*: it silently does nothing with these archives (tried
 2026-11-30 with the SDK archive, a `docker save` from Docker 29 and a classic-layout conversion), while
@@ -73,6 +81,13 @@ ssh nas 'cat > /tmp/ecoharmonogram-calendar.tar' < bin/ecoharmonogram-calendar.t
 
 # NAS
 sudo docker load -i /tmp/ecoharmonogram-calendar.tar && rm /tmp/ecoharmonogram-calendar.tar
+```
+
+Then recreate the container: in Container Manager stop the project, delete the `ecoharmonogram-calendar` container,
+then Project → Action → Build (keeps its UI accurate; Build does nothing while the old container exists), or on the
+NAS:
+
+```sh
 cd /volume1/docker/ecoharmonogram-calendar && sudo docker compose -p ecoharmonogram-calendar up -d
 ```
 
