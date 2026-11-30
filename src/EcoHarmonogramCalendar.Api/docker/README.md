@@ -1,45 +1,88 @@
 # Deployment on Synology NAS
 
-### 1. Load the image
+The image is not in a registry: it is built on the Mac by the .NET SDK and loaded into the NAS's Docker over SSH.
+The NAS project folder is `/volume1/docker/ecoharmonogram-calendar` (Container Manager project
+`ecoharmonogram-calendar`), holding `compose.yaml` (this folder's `docker-compose.prod.yml`) and `.env`.
 
-```bash
-docker load < ./ecoharmonogram-calendar.tar.gz
-```
+## One-time setup
 
-### 2. Configure
+1. **SSH key login.** In DSM: Control Panel → User & Group → Advanced → *Enable user home service* (key login needs
+   the home folder). On the Mac:
 
-Copy `example.env` to `.env` next to the compose file and set your API key(s):
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/nas_ed25519 -C "mac -> MyNAS"
+   ```
 
-```bash
-cp example.env .env
-```
+   `~/.ssh/config`:
 
-`.env` holds only secrets. Every other setting is listed in `docker-compose.prod.yml` with its default (built into
-the image), commented out — uncomment to change. Reference: [`docs/CONFIGURATION.md`](../../../docs/CONFIGURATION.md).
+   ```
+   Host nas
+     HostName 192.168.0.10
+     Port 22
+     User admin
+     IdentityFile ~/.ssh/nas_ed25519
+     IdentitiesOnly yes
+     AddKeysToAgent yes
+     UseKeychain yes
+   ```
+
+   ```sh
+   ssh-copy-id -i ~/.ssh/nas_ed25519.pub nas
+   ssh nas 'echo ok'      # no password prompt
+   ```
+
+   If it still asks for the password, on the NAS: `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys`.
+
+2. **Project folder.** Copy `docker-compose.prod.yml` to `/volume1/docker/ecoharmonogram-calendar/compose.yaml`,
+   and `example.env` to `.env` there (plus `.env.example`), then set your API key(s) in `.env`.
+   `.env` holds only secrets. Every other setting is listed in the compose file with its default (built into the
+   image), commented out — uncomment to change. Reference: [`docs/CONFIGURATION.md`](../../../docs/CONFIGURATION.md).
+   Create the project once in Container Manager (Project → Create → that folder).
 
 > **Upgrading from v1.2.0 or older:** settings no longer come from a mounted `appsettings.Production.json`. Move any
 > overrides you had there into the compose file's `environment:` (secrets into `.env`), then the file can go.
 
-### 3. Start
+## Deploy a version
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
+From the repo root, after bumping and tagging the version (see `CLAUDE.md`):
+
+```sh
+tools/deploy.sh
 ```
 
-### 4. Logs and health
+It builds the image with the .NET SDK straight to `bin/ecoharmonogram-calendar-v<version>.tar` (no Docker needed on
+the Mac), copies it to the NAS's `/tmp` over plain `ssh` (the NAS has no SFTP, so no `scp`; `/tmp` there is tmpfs,
+i.e. RAM), then on the NAS — asking for the `sudo` password once — runs `docker load`, deletes the tar,
+`docker compose -p ecoharmonogram-calendar up -d`, removes the replaced image and waits for the healthcheck. It ends
+by calling `/health`. It warns when the working tree is dirty or HEAD has no tag.
 
-```bash
-docker logs ecoharmonogram-calendar -f
-docker inspect --format '{{.State.Health.Status}}' ecoharmonogram-calendar   # healthy / unhealthy (from /alive)
-curl http://localhost:9010/health                                             # also checks ecoharmonogram.pl
+Why not Container Manager's *Image → Add from file*: it silently does nothing with these archives (tried
+2026-11-30 with the SDK archive, a `docker save` from Docker 29 and a classic-layout conversion), while
+`docker load` on the command line loads all of them.
+
+Why not `_scripts/update-compose.sh`: it runs `docker compose pull` first, and the image exists only locally
+(`pull_policy: never` in the compose file; not verified that Compose 2.20 skips the pull for it).
+
+## Manual steps (what the script does)
+
+```sh
+# Mac
+dotnet publish src/EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj -c Release -r linux-x64 \
+  --no-self-contained /t:PublishContainer -p:ContainerArchiveOutputPath=bin/ecoharmonogram-calendar.tar
+ssh nas 'cat > /tmp/ecoharmonogram-calendar.tar' < bin/ecoharmonogram-calendar.tar
+
+# NAS
+sudo docker load -i /tmp/ecoharmonogram-calendar.tar && rm /tmp/ecoharmonogram-calendar.tar
+cd /volume1/docker/ecoharmonogram-calendar && sudo docker compose -p ecoharmonogram-calendar up -d
 ```
 
-Logs are single-line; the `apiKey` shows as its client id. OpenTelemetry export (Grafana stack) is off by default,
-see [`docs/OPENTELEMETRY.md`](../../../docs/OPENTELEMETRY.md).
-
-### 5. Update
+## Logs and health
 
 ```bash
-docker load < ./ecoharmonogram-calendar.tar.gz
-docker compose -f docker-compose.prod.yml up -d --force-recreate
+sudo docker logs ecoharmonogram-calendar -f
+sudo docker inspect --format '{{.State.Health.Status}}' ecoharmonogram-calendar   # healthy / unhealthy (from /alive)
+curl http://192.168.0.10:9010/health                                             # also checks ecoharmonogram.pl
 ```
+
+Logs are single-line; the `apiKey` shows as its client id. OpenTelemetry export (Grafana stack) is off by default
+in the image; the NAS compose file turns it on — see [`docs/OPENTELEMETRY.md`](../../../docs/OPENTELEMETRY.md).

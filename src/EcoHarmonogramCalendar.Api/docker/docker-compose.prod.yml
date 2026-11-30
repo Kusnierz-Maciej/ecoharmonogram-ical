@@ -1,7 +1,9 @@
 services:
   ecoharmonogram-calendar:
     container_name: ecoharmonogram-calendar
+    # Local image (not in a registry), loaded by tools/deploy.sh — see README.md in this folder.
     image: ecoharmonogram-calendar:latest
+    pull_policy: never
     ports:
       - "9010:8080"
     env_file:
