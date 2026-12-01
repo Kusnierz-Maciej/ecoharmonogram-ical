@@ -6,123 +6,111 @@
 <title>Kalendarz odpadów – kreator adresu</title>
 <!--
   The URL builder (docs/API-WORK-PLAN.md, "URL builder page"): builds the /calendar URL step by step, every choice
-  filled from /lookup/* (same resolution rules as the calendar). One file, plain JS, no build step.
+  filled from /lookup/* (same resolution rules as the calendar). One file, plain JS, no build step. Styling: stock
+  Bootstrap 5.3 (CSS and JS bundle, served from wwwroot/lib, no third-party requests), its default light/dark colour
+  modes; keep custom CSS out. Updating Bootstrap: put the new version's dist files (bootstrap.min.css,
+  bootstrap.bundle.min.js) in lib/bootstrap/<version>/, change the two paths below, delete the old folder.
   The key is sent as the X-Api-Key header and kept in memory only, never in browser storage: every visit (and every
   reload) starts without it. The finished calendar URL contains it, by design (calendar apps can't send headers).
 -->
-<style>
-  /* Town, street and number fields have neutral ids (pick-a/b/c) and autocomplete off: browsers offer address
-     autofill on fields whose id looks like "street" or "town", even with autocomplete="off". Their values come from
-     the API, not from the browser. */
-  :root { --bg:#f7f7f5; --card:#fff; --fg:#1d1d1b; --muted:#6b6b66; --line:#dcdcd6; --accent:#2f7d4f; --accent-fg:#fff; --warn:#a15c00; --err:#b3261e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#161715; --card:#20211f; --fg:#ececea; --muted:#a3a39d; --line:#3a3b38; --accent:#5cbf84; --accent-fg:#0d1a12; --warn:#e3a24a; --err:#f28b82; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width:720px; margin:0 auto; padding:24px 16px 64px; }
-  h1 { font-size:1.4rem; margin:0 0 4px; }
-  h2 { font-size:1.05rem; margin:0 0 10px; }
-  p.lead { color:var(--muted); margin:0 0 20px; }
-  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  section[hidden] { display:none; }
-  label { display:block; font-weight:600; margin:10px 0 4px; }
-  input[type=text], input[type=search], input[type=password], textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); font:inherit; }
-  textarea { min-height:70px; resize:vertical; font-family:ui-monospace, Menlo, monospace; font-size:.85rem; }
-  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
-  button.primary { background:var(--accent); color:var(--accent-fg); border-color:var(--accent); }
-  button:disabled { opacity:.5; cursor:default; }
-  .row input { flex:1; min-width:0; }
-  #entry-box[hidden], #key-line[hidden] { display:none; }
-  #steps.locked { opacity:.45; filter:grayscale(1); }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
-  .muted { color:var(--muted); font-size:.9rem; }
-  .warn { color:var(--warn); font-size:.9rem; }
-  .err { color:var(--err); font-size:.9rem; }
-  ul.choices { list-style:none; padding:0; margin:8px 0 0; max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:7px; }
-  ul.choices:empty { display:none; }
-  ul.choices li button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; }
-  ul.choices li:last-child button { border-bottom:0; }
-  ul.choices li button:hover, ul.choices li button:focus { background:var(--bg); }
-  .chosen { font-weight:600; }
-  .check { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-bottom:1px solid var(--line); font-weight:normal; margin:0; }
-  .check:last-child { border-bottom:0; }
-  .check input { margin-top:4px; }
-  .check .date { margin-left:auto; color:var(--muted); font-size:.9rem; white-space:nowrap; }
-  pre.code { margin:6px 0 0; padding:10px 12px; background:var(--bg); border:1px solid var(--line); border-radius:7px;
-             white-space:pre-wrap; word-break:break-all; font:.85rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
-  .linkbtn { background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; cursor:pointer; }
-</style>
+<link rel="stylesheet" href="lib/bootstrap/5.3.9/bootstrap.min.css">
+<script src="lib/bootstrap/5.3.9/bootstrap.bundle.min.js"></script>
+<script>
+  // Bootstrap's light/dark colour modes, following the system setting (Bootstrap docs, "Color modes").
+  (() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => { document.documentElement.dataset.bsTheme = dark.matches ? "dark" : "light"; };
+    apply();
+    dark.addEventListener("change", apply);
+  })();
+</script>
 </head>
 <body>
-<main>
-  <h1>Kalendarz wywozu odpadów</h1>
-  <p class="lead">Kreator adresu kalendarza (iCalendar) z harmonogramu ecoharmonogram.pl. Wybierz adres krok po kroku albo wklej istniejący adres kalendarza, żeby go zmienić.</p>
+<main class="container py-4">
+<div class="row justify-content-center">
+<div class="col-lg-8">
+  <h1 class="h3">Kalendarz wywozu odpadów</h1>
+  <p class="text-body-secondary">Kreator adresu kalendarza (iCalendar) z harmonogramu ecoharmonogram.pl. Wybierz adres krok po kroku albo wklej istniejący adres kalendarza, żeby go zmienić.</p>
 
-  <section id="s-key">
-    <h2 id="key-title">0. Klucz API albo adres kalendarza</h2>
+  <section id="s-key" class="card mb-3"><div class="card-body">
+    <h2 id="key-title" class="h5 card-title">0. Klucz API albo adres kalendarza</h2>
     <div id="entry-box">
-      <p id="key-reason" class="muted">Wklej klucz API albo cały istniejący adres kalendarza (z kluczem), żeby go zmienić.</p>
-      <form id="entry-form" class="row">
-        <input id="entry" type="text" autocomplete="off" spellcheck="false" placeholder="klucz API albo https://…/calendar?…">
-        <button id="entry-go" class="primary" type="submit">Dalej</button>
-        <button id="entry-cancel" type="button" hidden>Anuluj</button>
+      <p id="key-reason" class="small text-body-secondary">Wklej klucz API albo cały istniejący adres kalendarza (z kluczem), żeby go zmienić.</p>
+      <form id="entry-form" class="d-flex gap-2">
+        <div class="input-group">
+          <input id="entry" class="form-control" type="text" autocomplete="off" spellcheck="false" placeholder="klucz API albo https://…/calendar?…">
+          <button id="entry-go" class="btn btn-primary" type="submit">Dalej</button>
+        </div>
+        <button id="entry-cancel" class="btn btn-outline-secondary" type="button" hidden>Anuluj</button>
       </form>
     </div>
-    <div id="key-line" class="row" hidden><button id="change-key" type="button">Zmień klucz API / adres</button><span id="key-status" class="muted">Klucz API zaakceptowany.</span></div>
-    <div id="entry-msg" class="muted"></div>
-  </section>
+    <div id="key-line" hidden>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button id="change-key" class="btn btn-outline-secondary" type="button">Zmień klucz API / adres</button>
+        <span id="key-status" class="small text-body-secondary">Klucz API zaakceptowany.</span>
+      </div>
+    </div>
+    <div class="mt-2"><div id="entry-msg" class="small text-body-secondary"></div></div>
+  </div></section>
 
   <div id="steps">
 
-  <section id="s-town" hidden>
-    <h2>1. Miejscowość</h2>
-    <input id="pick-a" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać (min. 3 litery)…">
-    <div id="town-msg" class="muted"></div>
-    <ul id="towns" class="choices"></ul>
-    <div id="town-chosen" class="chosen"></div>
-  </section>
-
-  <section id="s-street" hidden>
-    <h2>2. Ulica i numer domu</h2>
-    <label for="pick-b">Ulica</label>
-    <input id="pick-b" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać – dowolny fragment nazwy…">
-    <div id="street-msg" class="muted"></div>
-    <ul id="street-list" class="choices"></ul>
-    <label for="pick-c">Numer domu</label>
-    <input id="pick-c" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="np. 8 lub 15B">
-    <div class="row"><button id="address-go" class="primary">Sprawdź adres</button><span id="address-msg"></span></div>
-  </section>
-
-  <section id="s-side" hidden>
-    <h2>3. Rodzaj nieruchomości</h2>
-    <p class="muted">Pod tym adresem są różne harmonogramy dla różnych rodzajów zabudowy. Wybierz właściwy.</p>
-    <div id="sides"></div>
-  </section>
-
-  <section id="s-types" hidden>
-    <h2>4. Rodzaje odpadów</h2>
-    <p class="muted">Odznacz to, czego nie chcesz w kalendarzu. Obok: najbliższy termin.</p>
-    <div id="types"></div>
-    <div id="types-msg" class="warn"></div>
-  </section>
-
-  <section id="s-url" hidden>
-    <h2>5. Adres kalendarza</h2>
-    <label for="name">Nazwa kalendarza (opcjonalnie)</label>
-    <input id="name" type="text" maxlength="100" autocomplete="off">
-    <div id="name-default" class="muted"></div>
-    <label>Adres do subskrypcji</label>
-    <pre class="code"><code id="url"></code></pre>
-    <div class="row">
-      <button id="copy" class="primary">Kopiuj adres</button>
-      <a id="webcal" href="#"><button type="button" tabindex="-1">Subskrybuj (webcal)</button></a>
-      <a id="google" href="#" target="_blank" rel="noopener"><button type="button" tabindex="-1">Dodaj do Kalendarza Google</button></a>
-      <span id="copy-msg" class="muted"></span>
+  <!-- Town, street and number fields have neutral ids (pick-a/b/c) and autocomplete off: browsers offer address
+       autofill on fields whose id looks like "street" or "town", even with autocomplete="off". Their values come from
+       the API, not from the browser. -->
+  <section id="s-town" class="card mb-3" hidden><div class="card-body">
+    <h2 class="h5 card-title">1. Miejscowość</h2>
+    <div class="dropdown">
+    <input id="pick-a" class="form-control" data-bs-toggle="dropdown" aria-expanded="false" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać (min. 3 litery)…">
+    <div id="towns" class="dropdown-menu w-100"></div>
     </div>
-    <p class="muted" id="key-warning">Adres zawiera Twój klucz API – udostępniaj go tylko zaufanym osobom.</p>
-  </section>
+    <div id="town-msg" class="small text-body-secondary"></div>
+    <div id="town-chosen" class="fw-semibold mt-2"></div>
+  </div></section>
+
+  <section id="s-street" class="card mb-3" hidden><div class="card-body">
+    <h2 class="h5 card-title">2. Ulica i numer domu</h2>
+    <label for="pick-b" class="form-label">Ulica</label>
+    <div class="dropdown">
+    <input id="pick-b" class="form-control" data-bs-toggle="dropdown" aria-expanded="false" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="Zacznij pisać – dowolny fragment nazwy…">
+    <div id="street-list" class="dropdown-menu w-100"></div>
+    </div>
+    <div id="street-msg" class="small text-body-secondary"></div>
+    <label for="pick-c" class="form-label mt-3">Numer domu</label>
+    <input id="pick-c" class="form-control" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" placeholder="np. 8 lub 15B">
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><button id="address-go" class="btn btn-primary">Sprawdź adres</button><span id="address-msg"></span></div>
+  </div></section>
+
+  <section id="s-side" class="card mb-3" hidden><div class="card-body">
+    <h2 class="h5 card-title">3. Rodzaj nieruchomości</h2>
+    <p class="small text-body-secondary">Pod tym adresem są różne harmonogramy dla różnych rodzajów zabudowy. Wybierz właściwy.</p>
+    <div id="sides" class="list-group"></div>
+  </div></section>
+
+  <section id="s-types" class="card mb-3" hidden><div class="card-body">
+    <h2 class="h5 card-title">4. Rodzaje odpadów</h2>
+    <p class="small text-body-secondary">Odznacz to, czego nie chcesz w kalendarzu. Obok: najbliższy termin.</p>
+    <div id="types" class="list-group"></div>
+    <div id="types-msg" class="small text-warning-emphasis mt-2"></div>
+  </div></section>
+
+  <section id="s-url" class="card mb-3" hidden><div class="card-body">
+    <h2 class="h5 card-title">5. Adres kalendarza</h2>
+    <label for="name" class="form-label">Nazwa kalendarza (opcjonalnie)</label>
+    <input id="name" class="form-control" type="text" maxlength="100" autocomplete="off">
+    <div id="name-default" class="form-text"></div>
+    <label class="form-label mt-3">Adres do subskrypcji</label>
+    <pre class="border rounded bg-body-tertiary p-2 mb-0 text-wrap text-break"><code id="url"></code></pre>
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+      <button id="copy" class="btn btn-primary">Kopiuj adres</button>
+      <a id="webcal" class="btn btn-outline-secondary" href="#">Subskrybuj (webcal)</a>
+      <a id="google" class="btn btn-outline-secondary" href="#" target="_blank" rel="noopener">Dodaj do Kalendarza Google</a>
+    </div>
+    <p class="small text-body-secondary mt-3 mb-0" id="key-warning">Adres zawiera Twój klucz API – udostępniaj go tylko zaufanym osobom.</p>
+  </div></section>
   </div>
+</div>
+</div>
 </main>
 
 <script>
@@ -135,7 +123,8 @@ let apiKey = null;
 try { sessionStorage.removeItem("ecoharmonogram.apiKey"); } catch { /* storage blocked: nothing there */ }
 /**
  * False when the server has no API keys configured: /lookup/check answers 204 to a request without any key. Then the
- * page shows no key field, sends no key and leaves apiKey= out of the URL.
+ * page doesn't ask for a key; one pasted anyway (alone or in a calendar URL) is taken and kept in the URL, so the URL
+ * still works if keys are configured later.
  */
 let keyRequired = true;
 
@@ -161,11 +150,16 @@ let unlocked = false;
 
 /** Keys are GUIDs: whitespace from copying (spaces, line breaks) is never part of one. */
 const cleanKey = k => (k || "").replace(/\s+/g, "");
+/** GUID-shaped (with or without dashes or braces, as the server parses it). */
+const looksLikeKey = k => /^\{?[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}\}?$/i.test(k);
 
 /** Step 0's one field takes either: a URL (scheme or calendar parameters in it), anything else is a key. */
 const looksLikeUrl = t => /:\/\//.test(t) || /[?&](townName|streetName|apiKey)=/i.test(t);
 
-function entryMessage(text, kind = "muted") { $("entry-msg").className = kind; $("entry-msg").textContent = text; }
+/** Message styles (Bootstrap classes) for the status lines. */
+const TONE = { muted: "small text-body-secondary", err: "small text-danger" };
+
+function entryMessage(text, kind = "muted") { $("entry-msg").className = TONE[kind]; $("entry-msg").textContent = text; }
 
 /** True while the form waits for a working key (greyed out). */
 let locked = false;
@@ -174,7 +168,7 @@ let locked = false;
 function setLocked(value) {
   locked = value;
   $("steps").inert = value;
-  $("steps").classList.toggle("locked", value);
+  $("steps").classList.toggle("opacity-50", value);
 }
 
 /**
@@ -199,9 +193,13 @@ function waitForKey(reason) {
   return new Promise(resolve => keyWaiters.push(resolve));
 }
 
+/** Step 0's "change" button turns green (Bootstrap's success colour) once a key or a pasted URL is accepted. */
+function markAccepted() { $("change-key").className = "btn btn-success"; }
+
 /** A working key: shows/ungreys the form as it was, releases waiting lookups, loads a waiting pasted URL. */
 function acceptKey(key) {
   storeKey(key);
+  markAccepted();
   unlock();
   setLocked(false);
   const waiters = keyWaiters; keyWaiters = [];
@@ -220,14 +218,15 @@ async function submitEntry() {
   if (looksLikeUrl(text)) { await importUrl(text); return; }
   const key = cleanKey(text);
   $("entry").value = key;
-  // No keys on this server: step 0 is only about URLs, so anything else just isn't one.
-  if (!keyRequired) { entryMessage("To nie wygląda na adres kalendarza – wklej cały adres (https://…/calendar?…).", "err"); return; }
+  // No keys on this server: it would let any text through, so only something shaped like a key is taken as one.
+  if (!keyRequired && !looksLikeKey(key)) { entryMessage("To nie wygląda ani na adres kalendarza (https://…/calendar?…), ani na klucz API.", "err"); return; }
   $("entry-go").disabled = true;
   try {
     if (await checkKey(key)) {
       const wasFilled = unlocked && !!state.town && !pendingUrl;
       acceptKey(key);
-      entryMessage(wasFilled ? "Klucz podmieniony – możesz edytować dalej." : "");
+      entryMessage(!keyRequired ? "Klucz API przyjęty (ten serwer go nie wymaga) – trafi do adresu kalendarza."
+        : wasFilled ? "Klucz podmieniony – możesz edytować dalej." : "");
     } else {
       waitForKey("Ten klucz nie został przyjęty. Wklej poprawny klucz" +
         (pendingUrl ? " – potem wczytam wklejony adres." : unlocked ? " albo nowy adres – do tego czasu formularz jest zablokowany." : "."));
@@ -243,7 +242,7 @@ $("entry").addEventListener("paste", () => setTimeout(submitEntry, 0));
 $("change-key").addEventListener("click", () => {
   $("key-reason").textContent = keyRequired
     ? "Wklej nowy klucz API (formularz zostanie bez zmian) albo inny adres kalendarza."
-    : "Wklej adres kalendarza, żeby wczytać jego ustawienia.";
+    : "Wklej adres kalendarza, żeby wczytać jego ustawienia, albo klucz API.";
   entryMessage("");
   showEntry(true);
 });
@@ -254,14 +253,13 @@ function unlock() {
   unlocked = true;
   $("s-town").hidden = false;
   $("entry").value = "";
-  $("key-warning").hidden = !keyRequired;
   if (!keyRequired) {
-    // No keys on this server: step 0 talks only about pasting an existing calendar URL.
-    $("key-title").textContent = "0. Masz już adres kalendarza?";
-    $("key-reason").textContent = "Wklej cały adres kalendarza, żeby wczytać jego ustawienia.";
+    // No keys on this server: step 0 is about pasting an existing calendar URL; a key is optional.
+    $("key-title").textContent = "0. Masz już adres kalendarza albo klucz API?";
+    $("key-reason").textContent = "Wklej cały adres kalendarza, żeby wczytać jego ustawienia, albo klucz API.";
     $("key-status").textContent = "";
-    $("change-key").textContent = "Wklej istniejący adres kalendarza";
-    $("entry").placeholder = "https://…/calendar?…";
+    $("change-key").textContent = "Wklej adres kalendarza albo klucz API";
+    $("entry").placeholder = "https://…/calendar?… albo klucz API";
   }
   showEntry(false);
 }
@@ -303,6 +301,14 @@ const explain = err => REASONS[err.reason] || err.message;
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
 const state = { town: null, district: "", street: "", number: "", side: "", types: [], streets: [], defaultName: "" };
 
+/**
+ * Scrolls the next step to the top of the screen after a step is done: the step in progress is always in the same
+ * place, and on a phone its field and suggestions stay above the on-screen keyboard. A page that fits on the screen
+ * doesn't move. Bootstrap makes it smooth unless the system asks for reduced motion.
+ */
+const showStep = id => $(id).scrollIntoView({ block: "start" });
+
+/** Hides the steps from `step` on: what they showed came from an earlier step that is changing. */
 function resetFrom(step) {
   if (step <= 2) { $("s-street").hidden = true; state.streets = []; }
   if (step <= 3) { $("s-side").hidden = true; $("sides").replaceChildren(); state.side = ""; }
@@ -310,13 +316,54 @@ function resetFrom(step) {
   $("s-url").hidden = true;
 }
 
+// ── Suggestion dropdowns (town, street) ──────────────────────────────────────────────────────────────────────
+
+/**
+ * Bootstrap's Dropdown, the field as its toggle: Bootstrap closes it (click outside, Tab out, Escape, an item picked)
+ * and moves through it with the arrow keys. At most MAX_CHOICES items, so it stays short; a note at the bottom says
+ * when there are more.
+ */
+const MAX_CHOICES = 10;
+
+/** A suggestion: picking it runs `pick`. */
+function choice(text, pick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "dropdown-item text-wrap"; b.textContent = text;
+  b.addEventListener("click", pick);
+  return b;
+}
+
+/** Fills a dropdown and opens it (when there is something to show and its field is still in use) or closes it. */
+function setChoices(list, items, note = "") {
+  if (note) {
+    const n = document.createElement("div");
+    n.className = "dropdown-item-text small text-body-secondary"; n.textContent = note;
+    items = [...items, n];
+  }
+  list.replaceChildren(...items);
+  const input = list.previousElementSibling, dropdown = bootstrap.Dropdown.getOrCreateInstance(input);
+  if (items.length && document.activeElement === input) { dropdown.show(); dropdown.update(); } else dropdown.hide();
+}
+
+for (const list of [$("towns"), $("street-list")]) {
+  const input = list.previousElementSibling;
+  // A click into the field opens its dropdown only when there is something in it.
+  input.addEventListener("show.bs.dropdown", e => { if (!list.children.length) e.preventDefault(); });
+  // Enter picks the suggestion when the open dropdown has just one.
+  input.addEventListener("keydown", e => {
+    const items = list.querySelectorAll(".dropdown-item");
+    if (e.key === "Enter" && list.classList.contains("show") && items.length === 1) { e.preventDefault(); items[0].click(); }
+  });
+}
+
 // ── 1. Town ──────────────────────────────────────────────────────────────────────────────────────────────────
 let townTimer = 0, townSeq = 0;
 $("pick-a").addEventListener("input", () => {
   clearTimeout(townTimer);
   const q = $("pick-a").value.trim();
-  $("towns").replaceChildren();
-  $("town-msg").className = "muted";
+  setChoices($("towns"), []);
+  resetFrom(2); // a new town: the address below belonged to the old one
+  $("town-msg").className = TONE.muted;
   $("town-chosen").textContent = "";
   if (q.length < 3) { $("town-msg").textContent = q ? "Wpisz co najmniej 3 litery." : ""; return; }
   $("town-msg").textContent = "Szukam…";
@@ -325,17 +372,17 @@ $("pick-a").addEventListener("input", () => {
     try {
       const res = await lookup("towns", { q });
       if (seq !== townSeq) return; // a newer query is on its way
-      $("town-msg").textContent = res.towns.length ? (res.more ? "Więcej wyników – doprecyzuj nazwę." : "") : "Nie znaleziono miejscowości.";
-      $("towns").replaceChildren(...res.towns.map(t => {
-        const li = document.createElement("li"), b = document.createElement("button");
-        b.type = "button";
-        b.textContent = `${t.name} — gm. ${t.district}, woj. ${t.province.toLowerCase()}`;
-        b.addEventListener("click", () => chooseTown({ name: t.name, district: t.district, province: t.province }, t.shared ? t.districtKey : ""));
-        li.append(b);
-        return li;
-      }));
+      $("town-msg").textContent = res.towns.length ? "" : "Nie znaleziono miejscowości.";
+      setChoices($("towns"), res.towns.slice(0, MAX_CHOICES).map(t =>
+        choice(`${t.name} — gm. ${t.district}, woj. ${t.province.toLowerCase()}`,
+          async () => {
+            if (!(await chooseTown({ name: t.name, district: t.district, province: t.province }, t.shared ? t.districtKey : ""))) return;
+            $("pick-b").focus({ preventScroll: true });
+            showStep("s-street");
+          })),
+        res.more || res.towns.length > MAX_CHOICES ? "Więcej wyników – doprecyzuj nazwę." : "");
     } catch (err) {
-      if (seq === townSeq) { $("town-msg").className = "err"; $("town-msg").textContent = explain(err); }
+      if (seq === townSeq) { $("town-msg").className = TONE.err; $("town-msg").textContent = explain(err); }
     }
   }, 350);
 });
@@ -343,9 +390,13 @@ $("pick-a").addEventListener("input", () => {
 /** Sets the town and loads its streets. Returns false when the town can't be used. */
 async function chooseTown(town, district) {
   resetFrom(2);
-  $("towns").replaceChildren();
+  // Another town (not the same one picked again): its street and number start empty.
+  if (!state.town || state.town.name !== town.name || state.district !== district) {
+    $("pick-b").value = ""; $("pick-c").value = ""; $("address-msg").textContent = "";
+  }
+  setChoices($("towns"), []);
   $("pick-a").value = town.name;
-  $("town-msg").className = "muted"; $("town-msg").textContent = "";
+  $("town-msg").className = TONE.muted; $("town-msg").textContent = "";
   state.town = town; state.district = district;
   $("town-chosen").textContent = `Wybrano: ${town.name}` + (town.district ? ` (gm. ${town.district}, woj. ${(town.province || "").toLowerCase()})` : "");
   $("street-msg").textContent = "Wczytuję ulice…";
@@ -362,7 +413,7 @@ async function chooseTown(town, district) {
   } catch (err) {
     // The choice stays visible, so it is clear which town the message is about.
     $("street-msg").textContent = "";
-    $("town-msg").className = "err";
+    $("town-msg").className = TONE.err;
     $("town-msg").textContent = explain(err);
     $("s-street").hidden = true;
     return false;
@@ -376,36 +427,34 @@ async function chooseTown(town, district) {
  * "łow" and "1go maja" find "Rynek" and "1-go Maja". Whether an address resolves is still the server's call.
  */
 const fold = s => s.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-const MAX_STREETS_SHOWN = 50;
 
 /** Streets whose folded name contains the folded input, as buttons. Nothing typed: nothing listed. */
 function showStreetMatches() {
   const q = fold($("pick-b").value);
   const list = $("street-list");
-  if (!q || !state.streets.length) { list.replaceChildren(); return; }
+  if (!q || !state.streets.length) { setChoices(list, []); return; }
   const matches = state.streets.filter(s => fold(s).includes(q));
-  if (matches.length === 1 && matches[0] === $("pick-b").value) { list.replaceChildren(); return; } // already chosen
-  list.replaceChildren(...matches.slice(0, MAX_STREETS_SHOWN).map(name => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.textContent = name;
-    b.addEventListener("click", () => { $("pick-b").value = name; list.replaceChildren(); resetFrom(3); $("pick-c").focus(); });
-    li.append(b);
-    return li;
-  }));
-  $("street-msg").textContent = matches.length === 0 ? "Brak pasującej ulicy na liście."
-    : matches.length > MAX_STREETS_SHOWN ? `${matches.length} pasujących – wpisz więcej.` : "";
+  if (matches.length === 1 && matches[0] === $("pick-b").value) { setChoices(list, []); return; } // already chosen
+  setChoices(list, matches.slice(0, MAX_CHOICES).map(name =>
+    choice(name, () => { $("pick-b").value = name; setChoices(list, []); resetFrom(3); $("pick-c").focus(); })),
+    matches.length > MAX_CHOICES ? `${matches.length} pasujących – wpisz więcej.` : "");
+  $("street-msg").textContent = matches.length === 0 ? "Brak pasującej ulicy na liście." : "";
 }
 
 $("pick-b").addEventListener("input", () => { resetFrom(3); showStreetMatches(); });
 $("pick-c").addEventListener("input", () => resetFrom(3));
-$("address-go").addEventListener("click", () => checkAddress());
-$("pick-c").addEventListener("keydown", e => { if (e.key === "Enter") checkAddress(); });
+/** Step 2 done ("Sprawdź adres" or Enter): checks the address, then shows the next step (3 when needed, else 4). */
+async function submitAddress() {
+  if (await checkAddress()) showStep($("s-types").hidden ? "s-side" : "s-types");
+}
+$("address-go").addEventListener("click", submitAddress);
+$("pick-c").addEventListener("keydown", e => { if (e.key === "Enter") submitAddress(); });
 
 /** Resolves the address like the calendar would. `exclude` (from a pasted URL) pre-unticks waste types. */
 async function checkAddress(exclude) {
   const street = $("pick-b").value.trim(), number = $("pick-c").value.trim();
   const msg = $("address-msg");
-  msg.className = "err";
+  msg.className = TONE.err;
   if (!street || !number) { msg.textContent = "Podaj ulicę i numer domu."; return false; }
   // Steps 4–5 are hidden while the address is checked; holding the page's height stops the browser from scrolling
   // up when the page gets shorter for that moment.
@@ -413,7 +462,7 @@ async function checkAddress(exclude) {
   main.style.minHeight = main.offsetHeight + "px";
   resetFrom(4);
   state.street = street; state.number = number;
-  msg.className = "muted"; msg.textContent = "Sprawdzam…";
+  msg.className = TONE.muted; msg.textContent = "Sprawdzam…";
   try {
     const params = { townName: state.town.name, streetName: street, houseNumber: number };
     if (state.district) params.district = state.district;
@@ -429,7 +478,7 @@ async function checkAddress(exclude) {
     showTypes(res.wasteTypes, res.unknownExcludes);
     return true;
   } catch (err) {
-    msg.className = "err"; msg.textContent = explain(err);
+    msg.className = TONE.err; msg.textContent = explain(err);
     return false;
   } finally {
     main.style.minHeight = "";
@@ -440,10 +489,11 @@ function showSides(sides, exclude) {
   $("s-side").hidden = false;
   $("sides").replaceChildren(...sides.map(s => {
     const l = document.createElement("label"), r = document.createElement("input"), t = document.createElement("span");
-    l.className = "check";
+    l.className = "list-group-item d-flex gap-2";
+    r.className = "form-check-input flex-shrink-0";
     r.type = "radio"; r.name = "side"; r.value = s.key; r.checked = s.key === state.side;
     t.textContent = s.description || s.name;
-    r.addEventListener("change", () => { state.side = s.key; checkAddress(exclude); });
+    r.addEventListener("change", async () => { state.side = s.key; if (await checkAddress(exclude)) showStep("s-types"); });
     l.append(r, t);
     return l;
   }));
@@ -455,11 +505,12 @@ function showTypes(types, unknownExcludes) {
   $("s-types").hidden = false;
   $("types").replaceChildren(...types.map(w => {
     const l = document.createElement("label"), c = document.createElement("input"), n = document.createElement("span"), d = document.createElement("span");
-    l.className = "check";
+    l.className = "list-group-item d-flex gap-2";
+    c.className = "form-check-input flex-shrink-0";
     c.type = "checkbox"; c.checked = !w.excluded; c.dataset.key = w.key;
     c.addEventListener("change", rebuildUrl);
     n.textContent = w.name;
-    d.className = "date";
+    d.className = "ms-auto small text-body-secondary text-nowrap";
     d.textContent = w.nextDate ? dateFmt.format(new Date(w.nextDate + "T12:00:00")) : "brak terminów";
     l.append(c, n, d);
     return l;
@@ -484,16 +535,28 @@ function calendarUrl() {
   if (excluded.length) p.set("exclude", excluded.join(","));
   const name = $("name").value.trim();
   if (name) p.set("name", name);
-  if (keyRequired && apiKey) p.set("apiKey", apiKey);
+  if (apiKey) p.set("apiKey", apiKey);
   return new URL("calendar?" + p, location.href).href;
 }
 
-/** Clears the "Skopiowano." note after 3 s (and whenever the URL changes). */
+/**
+ * The copy result as a Bootstrap tooltip on the copy button: "Skopiowano." for 1 s, a failure (longer to read) for
+ * 4 s; gone sooner when the URL changes.
+ */
 let copyTimer = 0;
+function copyNote(text, ms = 1000) {
+  clearTimeout(copyTimer);
+  bootstrap.Tooltip.getInstance($("copy"))?.dispose();
+  if (!text) return;
+  const tip = new bootstrap.Tooltip($("copy"), { trigger: "manual", title: text });
+  tip.show();
+  copyTimer = setTimeout(() => tip.hide(), ms);
+}
 
 function rebuildUrl() {
   if ($("s-url").hidden || !state.town) return;
   const url = calendarUrl();
+  $("key-warning").hidden = !apiKey;
   const webcal = url.replace(/^https?:/, "webcal:");
   $("url").textContent = url;
   $("webcal").href = webcal;
@@ -502,18 +565,15 @@ function rebuildUrl() {
   $("name-default").textContent = state.defaultName
     ? (custom ? "Bez własnej nazwy byłoby: " : "Nazwa kalendarza: ") + "„" + state.defaultName + "”"
     : "";
-  clearTimeout(copyTimer);
-  $("copy-msg").textContent = "";
+  copyNote("");
 }
 
 $("copy").addEventListener("click", async () => {
-  clearTimeout(copyTimer);
   try {
     await navigator.clipboard.writeText(calendarUrl());
-    $("copy-msg").textContent = "Skopiowano.";
-    copyTimer = setTimeout(() => { $("copy-msg").textContent = ""; }, 3000);
+    copyNote("Skopiowano.");
   } catch {
-    $("copy-msg").textContent = "Nie udało się skopiować – zaznacz adres ręcznie.";
+    copyNote("Nie udało się skopiować – zaznacz adres ręcznie.", 4000);
   }
 });
 
@@ -542,21 +602,21 @@ function parseCalendarUrl(text) {
  */
 async function importUrl(text, keyChecked = false) {
   const msg = $("entry-msg");
-  msg.className = "muted"; msg.textContent = "";
+  msg.className = TONE.muted; msg.textContent = "";
   pendingUrl = null; // a newer URL replaces one that was waiting
   const parsed = parseCalendarUrl(text);
-  if (parsed.error) { msg.className = "err"; msg.textContent = parsed.error; return; }
+  if (parsed.error) { msg.className = TONE.err; msg.textContent = parsed.error; return; }
   const get = parsed.get;
   const pastedKey = parsed.key;
   // A URL carrying only the key (no address) is fine: it just sets the key.
-  if (parsed.missing && !(keyRequired && pastedKey)) {
-    msg.className = "err"; msg.textContent = "W adresie brakuje townName, streetName lub houseNumber."; return;
+  if (parsed.missing && !pastedKey) {
+    msg.className = TONE.err; msg.textContent = "W adresie brakuje townName, streetName lub houseNumber."; return;
   }
 
   if (keyRequired && !keyChecked) {
     let valid;
     try { valid = pastedKey ? await checkKey(pastedKey) : !!apiKey && unlocked && await checkKey(apiKey); }
-    catch (err) { msg.className = "err"; msg.textContent = "Nie udało się sprawdzić klucza: " + err.message; return; }
+    catch (err) { msg.className = TONE.err; msg.textContent = "Nie udało się sprawdzić klucza: " + err.message; return; }
     if (!valid) {
       pendingUrl = parsed.missing ? null : text;
       waitForKey((pastedKey ? "Klucz API w wklejonym adresie jest nieprawidłowy." : "Wklejony adres nie zawiera klucza API.") +
@@ -564,20 +624,24 @@ async function importUrl(text, keyChecked = false) {
       return;
     }
     if (pastedKey) acceptKey(pastedKey); // the URL's own key, also when it replaces the one in use
+  } else if (!keyRequired && pastedKey) {
+    storeKey(pastedKey); // not needed here, but kept in the URL like a pasted key
+    markAccepted();
+    rebuildUrl();
   }
-  if (parsed.missing) { msg.className = "muted"; msg.textContent = "Klucz z adresu przyjęty."; return; }
+  if (parsed.missing) { msg.className = TONE.muted; msg.textContent = "Klucz z adresu przyjęty."; return; }
 
-  msg.className = "muted"; msg.textContent = "Wczytuję…";
-  if (!(await chooseTown({ name: get("townName") }, get("district")))) { msg.className = "err"; msg.textContent = "Nie udało się wczytać miejscowości."; return; }
+  msg.className = TONE.muted; msg.textContent = "Wczytuję…";
+  if (!(await chooseTown({ name: get("townName") }, get("district")))) { msg.className = TONE.err; msg.textContent = "Nie udało się wczytać miejscowości."; return; }
   // The district stays as written in the URL (the calendar matches it by NameKey).
   $("pick-b").value = get("streetName");
   $("pick-c").value = get("houseNumber");
   $("name").value = get("name");
   state.side = get("side");
   const ok = await checkAddress(get("exclude") || undefined);
-  msg.className = ok ? "muted" : "err";
+  msg.className = ok ? TONE.muted : TONE.err;
   msg.textContent = ok ? "Wczytano – możesz zmieniać ustawienia." : "Adres z wklejonego linku nie pasuje – popraw go poniżej.";
-  if (ok) showEntry(false);
+  if (ok) { markAccepted(); showEntry(false); }
 }
 
 // ── Start: the key gate ──────────────────────────────────────────────────────────────────────────────────────

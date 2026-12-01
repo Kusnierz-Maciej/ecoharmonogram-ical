@@ -29,10 +29,13 @@ with copy, `webcal://` and Google Calendar links. **Pasting an existing calendar
 change one setting (step 0 takes a key or a whole URL in one field); when its `apiKey` isn't accepted, the page asks
 for a valid key first, then carries on. A new key on a filled form replaces only the key; a wrong one greys the form
 out until a working key is in.
+The page uses stock Bootstrap 5.3 (CSS and JS bundle, served by the app from `wwwroot/lib`, no third-party
+requests), following the system's light or dark mode.
 
 The page needs no key; its lookups do (`X-Api-Key` header or `?apiKey=`; the calendar takes the query parameter only).
-With no keys configured (`Security:ApiKeys` empty) nothing needs a key: the page then shows no key field at all and
-builds URLs without `apiKey=`.
+With no keys configured (`Security:ApiKeys` empty) nothing needs a key: the page then doesn't ask for one and builds
+URLs without `apiKey=`. A key pasted anyway (alone or in a calendar URL) is kept in the URL, so it still works if keys
+are configured later.
 They resolve addresses with the calendar's own rules, and are cached like the calendar:
 
 | Endpoint | Answer |
