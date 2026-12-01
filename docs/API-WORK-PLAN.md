@@ -32,7 +32,11 @@ review, then the version bump (Phase 6).
   shown under the field stays); the calendar URL is shown in a code block; "Sprawdź adres" no longer makes the page
   jump up (its height is held while steps 4–5 are rebuilt).
   A pasted URL for **another host** than the page's own (host and port) is rejected like an incomplete one: an error
-  in step 0, nothing loaded, its key not used (user). For that `/lookup/address` takes
+  in step 0, nothing loaded, its key not used (user).
+- **2026-12-01, after 1.6.0 (user).** The page may be cached a day (`Cache-Control: public, max-age=86400`) so
+  Cloudflare can serve it; the lookups are `private, no-store` on every answer (set via `OnStarting`, so 401s and the
+  exception handler's 502s keep it), since their key is a header a CDN cache key ignores. (The named cache settings
+  tried in between were dropped: the user prefers the generic prefix list.) For that `/lookup/address` takes
   `exclude` and marks the waste types (read by the server's `NameKey`, no copy of it in JS). The town/period/street
   rules moved from Handler to `AddressResolver`, shared by the calendar and the lookups; Handler's tests unchanged.
   `X-Api-Key` is accepted only on the lookups (endpoint metadata); the calendar stays query-only.

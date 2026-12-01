@@ -17,6 +17,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace EcoHarmonogramCalendar.Api.Tests;
 
@@ -218,6 +219,41 @@ public class LookupTests
         var response = await factory.CreateClient().SendAsync(Get(url));
 
         await Assert.That((int)response.StatusCode).IsBetween(200, 299);
+    }
+
+    [Test]
+    [Arguments("/")]
+    [Arguments("/index.html")]
+    public async Task The_page_may_be_cached_a_day_by_browsers_and_cdns(string url)
+    {
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(url);
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=86400");
+    }
+
+    [Test]
+    public async Task Lookup_answers_are_never_stored_whether_ok_unauthorized_or_failed()
+    {
+        // The key comes in a header a CDN's cache key ignores: any stored answer could reach callers without a key.
+        ConfigureAddress();
+        using var factory = CreateFactory();
+        var client = factory.CreateClient();
+
+        var ok = await client.SendAsync(Get($"/lookup/streets?townName={Town}"));
+        var unauthorized = await client.SendAsync(Get($"/lookup/streets?townName={Town}", headerKey: OtherKey));
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(new Refit.ApiRequestException(
+            new HttpRequestMessage(HttpMethod.Get, "https://www.ecoharmonogram.pl/api/api.php?action=getTowns"),
+            HttpMethod.Get, new Refit.RefitSettings(), new HttpRequestException("down")));
+        var failed = await client.SendAsync(Get("/lookup/towns?q=Nieznane"));
+
+        await Assert.That(new[] { ok.StatusCode, unauthorized.StatusCode, failed.StatusCode })
+            .IsEquivalentTo(new[] { HttpStatusCode.OK, HttpStatusCode.Unauthorized, HttpStatusCode.BadGateway },
+                TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        foreach (var response in new[] { ok, unauthorized, failed })
+            await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("no-store, private");
     }
 
     [Test]

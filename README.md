@@ -44,6 +44,12 @@ They resolve addresses with the calendar's own rules, and are cached like the ca
 
 Failures are `400` problems with the calendar's own message.
 
+Caching for a CDN such as Cloudflare: the page is sent with `Cache-Control: public, max-age=86400` (a day), so it can
+be served from the edge. Cloudflare caches HTML only with a Cache Rule for the host (e.g. "Eligible for cache" for
+`/` and `/index.html`, edge TTL from the origin's header); purge it after a deploy to show a new page at once. Every
+`/lookup/*` answer (401s and errors too) is `Cache-Control: private, no-store` and must never be cached: the key
+comes in a header, which a CDN's cache key ignores, so don't let a "cache everything" rule cover `/lookup/*`.
+
 ## Docs
 
 - [Configuration](docs/CONFIGURATION.md): every setting with its default, rate limit, health checks

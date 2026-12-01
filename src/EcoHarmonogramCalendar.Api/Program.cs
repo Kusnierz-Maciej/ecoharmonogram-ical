@@ -26,7 +26,10 @@ var urlBuilderEnabled = app.Services.GetRequiredService<IOptions<UrlBuilderSetti
 if (urlBuilderEnabled)
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = file => file.Context.Response.Headers.CacheControl = LookupModule.PageCacheControl,
+    });
 }
 
 if (app.Environment.IsDevelopment())
