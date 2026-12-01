@@ -30,7 +30,9 @@ change one setting (step 0 takes a key or a whole URL in one field); when its `a
 for a valid key first, then carries on. A new key on a filled form replaces only the key; a wrong one greys the form
 out until a working key is in.
 The page uses stock Bootstrap 5.3 (CSS and JS bundle, served by the app from `wwwroot/lib`, no third-party
-requests), following the system's light or dark mode.
+requests), following the system's light or dark mode. `wwwroot/lib` is not in git: LibMan
+([`libman.json`](src/EcoHarmonogramCalendar.Api/libman.json)) downloads it from jsDelivr on build, so the first build
+needs network access, like the NuGet restore.
 
 The page needs no key; its lookups do (`X-Api-Key` header or `?apiKey=`; the calendar takes the query parameter only).
 With no keys configured (`Security:ApiKeys` empty) nothing needs a key: the page then doesn't ask for one and builds

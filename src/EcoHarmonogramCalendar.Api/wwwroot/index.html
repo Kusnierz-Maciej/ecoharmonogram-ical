@@ -8,8 +8,8 @@
   The URL builder (docs/API-WORK-PLAN.md, "URL builder page"): builds the /calendar URL step by step, every choice
   filled from /lookup/* (same resolution rules as the calendar). One file, plain JS, no build step. Styling: stock
   Bootstrap 5.3 (CSS and JS bundle, served from wwwroot/lib, no third-party requests), its default light/dark colour
-  modes; keep custom CSS out. Updating Bootstrap: put the new version's dist files (bootstrap.min.css,
-  bootstrap.bundle.min.js) in lib/bootstrap/<version>/, change the two paths below, delete the old folder.
+  modes; keep custom CSS out. wwwroot/lib is not in git: LibMan restores it on build from libman.json. Updating
+  Bootstrap: change the version in libman.json (library and destination) and in the two paths below.
   The key is sent as the X-Api-Key header and kept in memory only, never in browser storage: every visit (and every
   reload) starts without it. The finished calendar URL contains it, by design (calendar apps can't send headers).
 -->

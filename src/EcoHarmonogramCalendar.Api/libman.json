@@ -1,0 +1,14 @@
+{
+  "version": "3.0",
+  "defaultProvider": "jsdelivr",
+  "libraries": [
+    {
+      "library": "bootstrap@5.3.9",
+      "destination": "wwwroot/lib/bootstrap/5.3.9/",
+      "fileMappings": [
+        { "root": "dist/css", "files": [ "bootstrap.min.css" ] },
+        { "root": "dist/js", "files": [ "bootstrap.bundle.min.js" ] }
+      ]
+    }
+  ]
+}

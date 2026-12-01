@@ -21,10 +21,16 @@
         <PackageReference Include="FluentValidation" />
         <PackageReference Include="Ical.Net" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+        <PackageReference Include="Microsoft.Web.LibraryManager.Build" PrivateAssets="all" />
         <PackageReference Include="Microsoft.OpenApi" />
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
         <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- LibMan restores wwwroot/lib on build (libman.json); the manifest itself is not shipped. -->
+        <Content Update="libman.json" CopyToPublishDirectory="Never" />
     </ItemGroup>
 
     <ItemGroup>
