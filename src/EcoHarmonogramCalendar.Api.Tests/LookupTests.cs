@@ -222,19 +222,6 @@ public class LookupTests
     }
 
     [Test]
-    [Arguments("/")]
-    [Arguments("/index.html")]
-    public async Task The_page_may_be_cached_a_day_by_browsers_and_cdns(string url)
-    {
-        using var factory = CreateFactory();
-
-        var response = await factory.CreateClient().GetAsync(url);
-
-        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
-        await Assert.That(response.Headers.CacheControl?.ToString()).IsEqualTo("public, max-age=86400");
-    }
-
-    [Test]
     public async Task Lookup_answers_are_never_stored_whether_ok_unauthorized_or_failed()
     {
         // The key comes in a header a CDN's cache key ignores: any stored answer could reach callers without a key.

@@ -36,7 +36,9 @@ review, then the version bump (Phase 6).
 - **2026-12-01, after 1.6.0 (user).** The page may be cached a day (`Cache-Control: public, max-age=86400`) so
   Cloudflare can serve it; the lookups are `private, no-store` on every answer (set via `OnStarting`, so 401s and the
   exception handler's 502s keep it), since their key is a header a CDN cache key ignores. (The named cache settings
-  tried in between were dropped: the user prefers the generic prefix list.) For that `/lookup/address` takes
+  tried in between were dropped: the user prefers the generic prefix list.)
+  **1.6.2 (user): the page's header is removed again**; Cloudflare's Cache Rule sets the page's lifetime itself. The
+  lookups keep `private, no-store`. For that `/lookup/address` takes
   `exclude` and marks the waste types (read by the server's `NameKey`, no copy of it in JS). The town/period/street
   rules moved from Handler to `AddressResolver`, shared by the calendar and the lookups; Handler's tests unchanged.
   `X-Api-Key` is accepted only on the lookups (endpoint metadata); the calendar stays query-only.
