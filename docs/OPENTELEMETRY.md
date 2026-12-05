@@ -44,10 +44,10 @@ Then run the app with telemetry on:
 
 ```sh
 Telemetry__Enabled=true Telemetry__OtlpEndpoint=http://localhost:4317 \
-  dotnet run --project src/EcoHarmonogramCalendar.Api
+  dotnet run --project src/EcoHarmonogramIcal
 ```
 
-Open **http://localhost:18888** → Traces or Structured Logs → service `ecoharmonogram-calendar`. Each request is
+Open **http://localhost:18888** → Traces or Structured Logs → service `ecoharmonogram-ical`. Each request is
 one trace; its log lines share its `TraceId`.
 
 ## Production

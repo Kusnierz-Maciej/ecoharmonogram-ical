@@ -31,7 +31,7 @@ for a valid key first, then carries on. A new key on a filled form replaces only
 out until a working key is in.
 The page uses stock Bootstrap 5.3 (CSS and JS bundle, served by the app from `wwwroot/lib`, no third-party
 requests), following the system's light or dark mode. `wwwroot/lib` is not in git: LibMan
-([`libman.json`](src/EcoHarmonogramCalendar.Api/libman.json)) downloads it from jsDelivr on build, so the first build
+([`libman.json`](src/EcoHarmonogramIcal/libman.json)) downloads it from jsDelivr on build, so the first build
 needs network access, like the NuGet restore.
 
 The page needs no key; its lookups do (`X-Api-Key` header or `?apiKey=`; the calendar takes the query parameter only).
@@ -58,7 +58,7 @@ cached: the key comes in a header, which a CDN's cache key ignores, so keep `/lo
 
 - [Configuration](docs/CONFIGURATION.md): every setting with its default, rate limit, health checks
 - [Logging and OpenTelemetry](docs/OPENTELEMETRY.md): what is logged, traces, tags, the Aspire dashboard locally
-- [Building the image](src/EcoHarmonogramCalendar.Api/README.md) and [running it with Docker Compose](src/EcoHarmonogramCalendar.Api/docker/README.md)
+- [Building the image](src/EcoHarmonogramIcal/README.md) and [running it with Docker Compose](src/EcoHarmonogramIcal/docker/README.md)
 - [ecoharmonogram.pl API notes](docs/API-NOTES.md): what the `api.php` API we call really does, and the contracts
   the live tests guard
 - [The mobile app's API](docs/APP-API.md): the newer API the current app uses (not used here yet)

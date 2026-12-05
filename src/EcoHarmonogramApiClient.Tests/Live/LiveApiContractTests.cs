@@ -16,7 +16,7 @@ namespace EcoHarmonogramApiClient.Tests.Live;
 [NotInParallel(LiveApi.Serial)]
 public class LiveApiContractTests
 {
-    // The formats the calendar Handler parses exactly (ApiDates in EcoHarmonogramCalendar.Api).
+    // The formats the calendar Handler parses exactly (ApiDates in EcoHarmonogramIcal).
     private const string DateFormat = "yyyy-MM-dd";
     private const string DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
 

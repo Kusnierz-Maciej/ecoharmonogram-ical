@@ -61,8 +61,8 @@ nunit-*.xml
 # Sandbox dumps: full wire traffic, local only
 src/EcoHarmonogram.Sandbox/out/
 
-# Client libraries restored by LibMan on build (src/EcoHarmonogramCalendar.Api/libman.json)
-src/EcoHarmonogramCalendar.Api/wwwroot/lib/
+# Client libraries restored by LibMan on build (src/EcoHarmonogramIcal/libman.json)
+src/EcoHarmonogramIcal/wwwroot/lib/
 
 # IDE and personal settings
 .idea/

@@ -1,10 +1,10 @@
-# EcoHarmonogramCalendar
+# EcoHarmonogramIcal
 
 ## Versioning
 
 When asked to create a new version:
 
-1. Update `<Version>` in `src/EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj`
+1. Update `<Version>` in `src/EcoHarmonogramIcal/EcoHarmonogramIcal.csproj`
 2. Commit: `chore: bump project version to <version>`
 3. Create an annotated tag: `git tag -a v<version> -m "v<version>"`
 
@@ -37,7 +37,7 @@ The run prints the directory at the end.
 
 ```sh
 cd src
-dotnet test --solution EcoHarmonogramExtensions.slnx --treenode-filter '/**[Category!=LiveApi]'          # offline
+dotnet test --solution EcoHarmonogramIcal.slnx --treenode-filter '/**[Category!=LiveApi]'          # offline
 dotnet test --project EcoHarmonogramApiClient.Tests --treenode-filter '/**[Category=LiveApi]'             # live API
 ```
 

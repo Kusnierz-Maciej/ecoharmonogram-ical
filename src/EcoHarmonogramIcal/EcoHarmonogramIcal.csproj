@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Version>1.7.0</Version>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <!-- -extra: ICU (accent stripping in NameKey) and tzdata (Europe/Warsaw for "today"); +16 MB compressed. -->
+        <ContainerBaseImage>mcr.microsoft.com/dotnet/aspnet:10.0-alpine-extra</ContainerBaseImage>
+        <ContainerRepository>ecoharmonogram-ical</ContainerRepository>
+        <ContainerImageTags>v$(Version);latest</ContainerImageTags>
+    </PropertyGroup>
+    
+    <ItemGroup>
+        <ContainerPort Include="8080" Type="tcp" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="FluentValidation" />
+        <PackageReference Include="Ical.Net" />
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+        <PackageReference Include="Microsoft.Web.LibraryManager.Build" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.OpenApi" />
+        <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+        <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+        <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- LibMan restores wwwroot/lib on build (libman.json); the manifest itself is not shipped. -->
+        <Content Update="libman.json" CopyToPublishDirectory="Never" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\EcoHarmonogramApiClient\EcoHarmonogramApiClient.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="EcoHarmonogramIcal.Tests" />
+    </ItemGroup>
+</Project>

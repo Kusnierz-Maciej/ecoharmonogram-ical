@@ -1,0 +1,75 @@
+services:
+  ecoharmonogram-ical:
+    container_name: ecoharmonogram-ical
+    # Release image from GHCR (linux/amd64 and linux/arm64); pin a version tag (e.g. :v1.8.0) instead of latest
+    # to upgrade on purpose. See README.md in this folder.
+    image: ghcr.io/kusnierz-maciej/ecoharmonogram-ical:latest
+    ports:
+      - "9010:8080"
+    env_file:
+      # Secrets live here (API keys). See example.env.
+      - .env
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      # Non-secret settings — all overridable via env (Section__Key convention). Defaults are built into the image
+      # (appsettings.json) and shown here; uncomment to change. Full reference: docs/CONFIGURATION.md.
+
+      # Security — length of the client id logged instead of the apiKey (SHA-256 hex prefix, 4–64).
+      # 8 matches logs from older versions; a longer id starts with the shorter one.
+      #- Security__ClientIdLength=8
+
+      # Calendar — longest accepted name= (the calendar's display name), 1–1000 characters.
+      #- Calendar__MaxNameLength=100
+
+      # URL builder — the page at / that builds calendar URLs, and its /lookup/* endpoints; false = neither exists.
+      #- UrlBuilder__Enabled=true
+
+      # Cache — format d.hh:mm:ss; one day is 1.00:00:00 ("24:00:00" would mean 24 DAYS; max 7 days, checked at start).
+      #- Cache__DefaultDuration=1.00:00:00
+      #- Cache__Durations__0__Prefix=calendar
+      #- Cache__Durations__0__Duration=1.00:00:00
+      # URL builder lookups (town and street lists, an address's property types and waste types): 10 minutes.
+      #- Cache__Durations__1__Prefix=lookup
+      #- Cache__Durations__1__Duration=00:10:00
+
+      # Outbound rate limit on ecoharmonogram.pl calls: a burst, then one call per period; extra calls wait.
+      # One uncached calendar request = 4 calls.
+      #- RateLimit__TokenLimit=15
+      #- RateLimit__ReplenishmentPeriod=00:00:00.5
+
+      # Logging — human-readable single-line console (good for `docker logs`).
+      #- Logging__LogLevel__Default=Information
+      #- Logging__LogLevel__Microsoft.AspNetCore=Warning
+      #- Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information        # request start/finish + status + ms (apiKey shown as client id)
+      #- Logging__LogLevel__System.Net.Http.HttpClient=Information                      # each ecoharmonogram.pl call: full URL, status + ms
+      #- Logging__LogLevel__System.Net.Http.HttpClient.EcoHarmonogram.ClientHandler=Warning  # drops the duplicate wire-level pair
+      #- Logging__Console__FormatterName=simple
+      #- Logging__Console__FormatterOptions__SingleLine=true
+      #- Logging__Console__FormatterOptions__IncludeScopes=true
+
+      # Telemetry — off by default; set true to export traces + logs over OTLP (docs/OPENTELEMETRY.md) and
+      # uncomment the `networks:` blocks below. Console logs stay on either way.
+      #- Telemetry__Enabled=false
+      #- Telemetry__OtlpEndpoint=http://localhost:4317    # e.g. http://alloy:4317 in the observability stack
+
+      # Hosting
+      #- AllowedHosts=*
+    healthcheck:
+      # /alive = the process answers (no upstream call). /health also checks ecoharmonogram.pl; not used here, so
+      # an upstream outage doesn't mark the container unhealthy.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/alive"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+    # With telemetry on, join the observability stack's shared network so `alloy` resolves
+    # (uncomment this and the top-level `networks:` block at the end of the file).
+    #networks:
+    #  - default
+    #  - observability
+
+# Shared network created by the observability stack (Alloy/Loki/Tempo/Grafana); start that stack first.
+#networks:
+#  observability:
+#    external: true

@@ -1,6 +1,6 @@
 # Configuration
 
-Every setting lives in `src/EcoHarmonogramCalendar.Api/appsettings.json` with its default, built into the image.
+Every setting lives in `src/EcoHarmonogramIcal/appsettings.json` with its default, built into the image.
 Override any of them with an environment variable (`Section__Key`, array items as `Section__List__0__Key`). In
 Docker, as in apcoa-flow-mcp and listonic-mcp: **secrets** (the API keys) go in `.env` (template `docker/example.env`,
 loaded with `env_file`), and **every other setting** is listed in `docker/docker-compose.prod.yml` under

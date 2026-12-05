@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/SolutionFiles/">
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Project Path="EcoHarmonogramApiClient/EcoHarmonogramApiClient.csproj" />
+  <Folder Name="/Tests/">
+    <Project Path="EcoHarmonogramApiClient.Tests/EcoHarmonogramApiClient.Tests.csproj" />
+    <Project Path="EcoHarmonogramIcal.Tests/EcoHarmonogramIcal.Tests.csproj" />
+  </Folder>
+  <Project Path="EcoHarmonogramIcal/EcoHarmonogramIcal.csproj" />
+  <Folder Name="/Tools/">
+    <Project Path="EcoHarmonogram.Sandbox/EcoHarmonogram.Sandbox.csproj" />
+  </Folder>
+</Solution>
