@@ -2,7 +2,7 @@
 
 Two layers, same pattern as apcoa-flow-mcp and listonic-mcp:
 
-1. **Console logs, always on.** Single line per entry with scopes, readable in `docker logs` on the NAS. This is
+1. **Console logs, always on.** Single line per entry with scopes, readable in `docker logs`. This is
    the fallback: it keeps working whether telemetry is off, misconfigured or the collector is down.
 2. **OTLP export of traces and logs, opt-in** (`Telemetry:Enabled`, off by default) to a self-hosted stack
    (Alloy → Tempo + Loki).

@@ -1,9 +1,9 @@
 services:
   ecoharmonogram-calendar:
     container_name: ecoharmonogram-calendar
-    # Local image (not in a registry), loaded by tools/deploy.sh — see README.md in this folder.
-    image: ecoharmonogram-calendar:latest
-    pull_policy: never
+    # Release image from GHCR (linux/amd64 and linux/arm64); pin a version tag (e.g. :v1.8.0) instead of latest
+    # to upgrade on purpose. See README.md in this folder.
+    image: ghcr.io/kusnierz-maciej/ecoharmonogram-ical:latest
     ports:
       - "9010:8080"
     env_file:
@@ -37,7 +37,7 @@ services:
       #- RateLimit__TokenLimit=15
       #- RateLimit__ReplenishmentPeriod=00:00:00.5
 
-      # Logging — human-readable single-line console (good for `docker logs` on the NAS).
+      # Logging — human-readable single-line console (good for `docker logs`).
       #- Logging__LogLevel__Default=Information
       #- Logging__LogLevel__Microsoft.AspNetCore=Warning
       #- Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics=Information        # request start/finish + status + ms (apiKey shown as client id)

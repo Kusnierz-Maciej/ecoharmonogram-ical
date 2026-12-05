@@ -58,7 +58,7 @@ cached: the key comes in a header, which a CDN's cache key ignores, so keep `/lo
 
 - [Configuration](docs/CONFIGURATION.md): every setting with its default, rate limit, health checks
 - [Logging and OpenTelemetry](docs/OPENTELEMETRY.md): what is logged, traces, tags, the Aspire dashboard locally
-- [Building the image](src/EcoHarmonogramCalendar.Api/README.md) and [deploying on the NAS](src/EcoHarmonogramCalendar.Api/docker/README.md)
+- [Building the image](src/EcoHarmonogramCalendar.Api/README.md) and [running it with Docker Compose](src/EcoHarmonogramCalendar.Api/docker/README.md)
 - [ecoharmonogram.pl API notes](docs/API-NOTES.md): what the `api.php` API we call really does, and the contracts
   the live tests guard
 - [The mobile app's API](docs/APP-API.md): the newer API the current app uses (not used here yet)

@@ -1,21 +1,14 @@
 # EcoHarmonogramCalendar.Api
 
-## Building and deploying to Synology NAS
+## Building the image
 
-The image is built directly by the .NET SDK (`Microsoft.NET.Build.Containers`) — no Dockerfile, and no Docker
-needed on the Mac. Container settings (base image, repository, tags `v<Version>` and `latest`) live in the `.csproj`.
-
-Deploy with one command from the repo root:
-
-```bash
-tools/deploy.sh
-```
-
-It builds the image to `bin/ecoharmonogram-calendar-v<version>.tar`, loads it into the NAS's Docker over SSH and
-recreates the container. One-time setup (SSH key, project folder) and the manual steps are in
+The image is built directly by the .NET SDK (`Microsoft.NET.Build.Containers`): no Dockerfile, and no Docker needed
+to build. Container settings (base image, repository, tags `v<Version>` and `latest`, architectures `linux-x64` and
+`linux-arm64`) live in the `.csproj`. Release images are built by the
+[Release workflow](../../.github/workflows/release.yml) and pushed to GHCR; to run one, see
 [`docker/README.md`](docker/README.md).
 
-To build the image only:
+To build an image locally, for one architecture, as a tar:
 
 ```bash
 cd src
@@ -24,4 +17,5 @@ dotnet publish EcoHarmonogramCalendar.Api/EcoHarmonogramCalendar.Api.csproj \
   -p:ContainerArchiveOutputPath=../bin/ecoharmonogram-calendar.tar
 ```
 
-Without `ContainerArchiveOutputPath` the image goes into the local Docker daemon instead (needs Docker/Colima).
+`docker load -i bin/ecoharmonogram-calendar.tar` loads it. Without `ContainerArchiveOutputPath` the image goes into
+the local Docker daemon instead (needs Docker or Colima).

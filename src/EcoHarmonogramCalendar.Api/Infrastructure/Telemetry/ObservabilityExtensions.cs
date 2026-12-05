@@ -7,8 +7,8 @@ using OpenTelemetry.Trace;
 namespace EcoHarmonogramCalendar.Api.Infrastructure.Telemetry;
 
 /// <summary>
-/// Logging and telemetry. Console logs are always on (single line with scopes: readable in <c>docker logs</c> on
-/// the NAS) and are the fallback; OpenTelemetry export of traces and logs over OTLP is opt-in
+/// Logging and telemetry. Console logs are always on (single line with scopes: readable in <c>docker logs</c>)
+/// and are the fallback; OpenTelemetry export of traces and logs over OTLP is opt-in
 /// (<c>Telemetry:Enabled</c>). If the collector is down, the console output is unaffected.
 /// </summary>
 public static class ObservabilityExtensions
