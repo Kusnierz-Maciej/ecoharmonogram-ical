@@ -1,5 +1,37 @@
 # ecoharmonogram-ical
-Exposes EcoHarmonogram's schedule as iCal you can subscribe to.
+
+Waste collection dates from [EcoHarmonogram](https://www.ecoharmonogram.pl) (used by many Polish municipalities) as
+an **iCal feed** you subscribe to in Google Calendar, Apple Calendar, Outlook or any other calendar app. Give it an
+address once; the calendar keeps itself up to date. Built on .NET 10 and ASP.NET Core, shipped as a container image.
+
+> **Unofficial.** Not affiliated with EcoHarmonogram or its vendor, DT Solution. It reads the same public, undocumented
+> API the open-source integrations use ([API notes](docs/API-NOTES.md)), which may change without notice.
+
+![PR checks](https://img.shields.io/github/actions/workflow/status/Kusnierz-Maciej/ecoharmonogram-ical/pr-checks.yml?branch=main&label=PR%20checks)
+![Release](https://img.shields.io/github/v/release/Kusnierz-Maciej/ecoharmonogram-ical)
+
+## ecoharmonogram.pl API compatibility
+
+A nightly run checks the latest release against the live API ([details](#development)):
+
+![API compatibility](https://img.shields.io/github/actions/workflow/status/Kusnierz-Maciej/ecoharmonogram-ical/verify-api-contract.yml?label=ecoharmonogram.pl%20api%20compatibility)
+![Last check](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FKusnierz-Maciej%2Fecoharmonogram-ical%2Factions%2Fworkflows%2Fverify-api-contract.yml%2Fruns%3Fstatus%3Dcompleted%26per_page%3D1&query=%24.workflow_runs%5B0%5D.run_started_at&label=last%20check&cacheSeconds=300)
+
+## Quick start
+
+Images for linux/amd64 and linux/arm64 are on GitHub Container Registry:
+
+```sh
+docker run -d --name ecoharmonogram-ical -p 9010:8080 ghcr.io/kusnierz-maciej/ecoharmonogram-ical:latest
+```
+
+Open http://localhost:9010/ to build a calendar URL, then subscribe to it in your calendar app. Without configured
+API keys anyone who can reach the service can use it: for a server on the internet set at least one key
+(`Security__ApiKeys__0=<a GUID>`) and put it behind HTTPS. A ready compose file with every setting:
+[Running with Docker Compose](src/EcoHarmonogramIcal/docker/README.md); all settings: [Configuration](docs/CONFIGURATION.md).
+
+Calendar apps refresh subscriptions on their own schedule (Google Calendar: every several hours, sometimes a day),
+and the service caches each calendar for a day on top of that: a schedule change can take a day or two to show up.
 
 ## Calendar URL
 
@@ -63,3 +95,27 @@ cached: the key comes in a header, which a CDN's cache key ignores, so keep `/lo
   the live tests guard
 - [The mobile app's API](docs/APP-API.md): the newer API the current app uses (not used here yet)
 - Sandbox and live tests: [CLAUDE.md](CLAUDE.md) (`src/EcoHarmonogram.Sandbox` dumps real traffic for diagnosis)
+
+## Development
+
+```sh
+cd src
+dotnet test --solution EcoHarmonogramIcal.slnx --treenode-filter '/**[Category!=LiveApi]'   # offline tests
+dotnet run --project EcoHarmonogramIcal                                                    # http://localhost:5242
+```
+
+- **Live contract tests** (`--treenode-filter '/**[Category=LiveApi]'` on `EcoHarmonogramApiClient.Tests`) pin every
+  ecoharmonogram.pl behaviour the code relies on; each is a row in [API notes](docs/API-NOTES.md#contracts-guarded-by-live-tests).
+  They run nightly against the latest release and open an issue when the API changes.
+- **Sandbox** (`src/EcoHarmonogram.Sandbox`) runs read-only probes against the real API and dumps every HTTP
+  exchange, for diagnosing API behaviour. See [CLAUDE.md](CLAUDE.md).
+- Pull requests run a Release build (warnings are errors) and the offline tests. Releases are cut by pushing a `v*`
+  tag: CI publishes the image and the GitHub release.
+
+ecoharmonogram.pl is a small vendor's service: the client rate-limits its own calls (a burst of 15, then 2 per
+second) and caches answers. Please keep it that way, and probe like a user, not a load test.
+
+## License
+
+[GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a network service, its users are
+entitled to its source.
