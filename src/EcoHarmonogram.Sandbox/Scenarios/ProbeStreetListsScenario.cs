@@ -9,7 +9,7 @@ namespace EcoHarmonogram.Sandbox.Scenarios;
 /// <c>type</c> 1), then one listed name asked back with a blank number. Logs the type, the entry count, how many
 /// names are blank, distinct and comma-id'd, and a few entries in full. Three requests per town plus getTowns.
 ///
-/// WHY: the URL builder page (README.md, "URL builder page") fills its street picker from this
+/// WHY: the URL builder page (docs/CALENDAR-URL.md, "URL builder page") fills its street picker from this
 /// list, one call per town, filtered in the browser. It must hold every street the calendar accepts, including
 /// villages whose "street" is the village's own name.
 ///

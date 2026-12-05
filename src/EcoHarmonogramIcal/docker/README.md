@@ -16,11 +16,18 @@ Release images are published to GitHub Container Registry for `linux/amd64` and 
    docker compose up -d
    ```
 
-The service listens on port 8080 in the container (`9010` on the host in the example compose file). Put a reverse
-proxy in front of it for TLS; for CDN caching rules see the root [README](../../../README.md).
+The service listens on port 8080 in the container (`9010` on the host in the example compose file). Open
+http://localhost:9010/ to build a calendar link.
 
-> **Upgrading from v1.2.0 or older:** settings no longer come from a mounted `appsettings.Production.json`. Move any
-> overrides you had there into the compose file's `environment:` (secrets into `.env`), then the file can go.
+## Reverse proxy and CDN
+
+Exposed to the internet, put the service behind a reverse proxy that terminates TLS, and set at least one API key.
+
+Caching for a CDN such as Cloudflare: the URL builder page carries no caching header of its own; how long a CDN keeps
+it is set there (e.g. a Cloudflare Cache Rule for `/` and `/index.html` with an edge TTL; purge it after an upgrade to
+show a new page at once). Every `/lookup/*` answer (401s and errors too) is `Cache-Control: private, no-store` and
+must never be cached: the key comes in a header, which a CDN's cache key ignores, so keep `/lookup/*` out of any
+caching rule.
 
 ## Upgrade
 
