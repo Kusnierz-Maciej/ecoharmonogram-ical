@@ -79,7 +79,7 @@ public class LookupTests
         _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
             .Returns(new GetStreetsResponse { Type = 2, Streets = streets.Length > 0 ? [.. streets] : [new Street { Id = 3, Name = Street }] });
         _api.GetSchedulesAsync(Arg.Any<GetSchedulesRequest>(), Arg.Any<CancellationToken>())
-            .Returns(call => Schedule(call.Arg<GetSchedulesRequest>().StreetId));
+            .Returns(call => Schedule(call.Arg<GetSchedulesRequest>()!.StreetId));
     }
 
     /// <summary>BIO on March 2 and 16, "Papier, tektura" on April 1 (a comma in the name); street 5 also on March 30.</summary>
@@ -360,11 +360,11 @@ public class LookupTests
 
         var json = await Json(await factory.CreateClient().SendAsync(Get($"/lookup/streets?townName={Town}")));
 
-        await Assert.That(json.GetProperty("streets").EnumerateArray().Select(s => s.GetString()))
+        await Assert.That(json.GetProperty("streets").EnumerateArray().Select(s => s.GetString()!))
             .IsEquivalentTo(new[] { "Lipowa", "Łąkowa", "Żwirowa" }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(json.GetProperty("town").GetProperty("district").GetString()).IsEqualTo("Gmina Testowa");
         await _api.Received(1).GetStreetsAsync(
-            Arg.Is<GetStreetsRequest>(r => r.StreetName == "" && r.Number == "" && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());
+            Arg.Is<GetStreetsRequest>(r => r!.StreetName == "" && r.Number == "" && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -429,9 +429,9 @@ public class LookupTests
             $"/lookup/address?townName={Town}&streetName={Street}&houseNumber=1&exclude={Uri.EscapeDataString("PAPIER_TEKTURA, szkło")}")));
 
         var excluded = json.GetProperty("wasteTypes").EnumerateArray()
-            .Where(w => w.GetProperty("excluded").GetBoolean()).Select(w => w.GetProperty("key").GetString());
+            .Where(w => w.GetProperty("excluded").GetBoolean()).Select(w => w.GetProperty("key").GetString()!);
         await Assert.That(excluded).IsEquivalentTo(new[] { "papier_tektura" });
-        await Assert.That(json.GetProperty("unknownExcludes").EnumerateArray().Select(e => e.GetString()))
+        await Assert.That(json.GetProperty("unknownExcludes").EnumerateArray().Select(e => e.GetString()!))
             .IsEquivalentTo(new[] { "szkło" });
     }
 
