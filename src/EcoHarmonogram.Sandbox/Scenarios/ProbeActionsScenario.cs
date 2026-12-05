@@ -13,7 +13,7 @@ namespace EcoHarmonogram.Sandbox.Scenarios;
 /// <c>getTownsForCommunity</c>, missing and invalid parameters, unknown / empty / differently cased actions, and a
 /// list of candidate action names. About 80 requests; the rate limit spreads them over ~40 s.
 ///
-/// WHY: Phase 1 of docs/API-WORK-PLAN.md: find every action the service knows and how it reports errors, before
+/// WHY: find every action the service knows and how it reports errors, before
 /// documenting them. Candidates come from the Home Assistant / other open-source clients (getTownsForCommunity, the
 /// app's funcVersion/appVersion/systemId/clientId/lng and getStreets' groupId/choosedStreetIds) and from the
 /// widget API's names on pluginecoapi.ecoharmonogram.pl (townsForCommunity, streetsForTown,

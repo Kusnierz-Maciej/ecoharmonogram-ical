@@ -1,7 +1,7 @@
 # The mobile app's API (`apie.ecoharmonogram.pl`) — not used yet
 
 Everything known on 2026-11-30 about the API the **current** EcoHarmonogram app calls, written down so a future
-migration (on its own branch, see [API-WORK-PLAN.md](API-WORK-PLAN.md#future-moving-to-the-app-api)) starts from here
+migration (on its own branch, see [below](#moving-to-the-app-api)) starts from here
 instead of a new investigation. We still use the legacy `api.php` ([API-NOTES.md](API-NOTES.md)); this topic is
 closed until then, guarded only by two canary tests (`AppApiCanaryTests`).
 
@@ -108,6 +108,21 @@ All POST with the default parameters. `data` shapes are from the app's serialize
 4. JSON content type and no BOM: `EmptyResponseHandler` isn't needed; an error handler for the envelope is.
 5. Matching (fuzzy town names, property types in `sides`, `type` 1/2/3) looked the same in the one probe; confirm
    with the edge cases in API-NOTES before relying on it.
+
+## Moving to the app API
+
+Not planned yet: a separate branch, when it's needed (decided 2026-11-30; why we stay on api.php:
+[API-NOTES.md](API-NOTES.md#why-apiphp)).
+
+1. Re-check the app: download the current APK, `jadx` it, diff its endpoint and model names against this file.
+   Re-run `probe-apie`.
+2. Probe api.php's edge cases on the app API (fuzzy town names, property types, letter-suffixed numbers, unknown
+   ids) with a new `edge-cases`-style scenario.
+3. A new client named after the app API's own names (a clean slate, no adapters): POST forms, a stable `clientId`
+   of ours, envelope unwrapping, an error handler for the double-encoded 400s and the HTML 404 page; no
+   `phonedata`/`appdata` (the app sends the user's address with them).
+4. Port the live contract tests (same table, new contracts); keep api.php's as a canary for a while.
+5. Release notes: same calendar URLs, no visible change.
 
 ## Guarded by
 

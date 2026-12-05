@@ -63,4 +63,3 @@ cached: the key comes in a header, which a CDN's cache key ignores, so keep `/lo
   the live tests guard
 - [The mobile app's API](docs/APP-API.md): the newer API the current app uses (not used here yet)
 - Sandbox and live tests: [CLAUDE.md](CLAUDE.md) (`src/EcoHarmonogram.Sandbox` dumps real traffic for diagnosis)
-- [API work plan](docs/API-WORK-PLAN.md): progress, decisions and the future move to the app's API

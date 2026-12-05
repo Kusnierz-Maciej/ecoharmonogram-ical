@@ -49,7 +49,7 @@ internal sealed record AddressResponse(
 }
 
 /// <summary>
-/// The URL builder page's lookups (docs/API-WORK-PLAN.md, "URL builder page"): small JSON answers behind the API key,
+/// The URL builder page's lookups (README.md, "URL builder page"): small JSON answers behind the API key,
 /// cached, resolved by the calendar's own <see cref="AddressResolver"/> so the page and the calendar can't disagree.
 /// Failures are the calendar's own messages as a 400 problem.
 /// </summary>

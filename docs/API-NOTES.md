@@ -7,10 +7,22 @@ about in other people's code is marked **[static]**.
 - Probed 2026-11-30 with `src/EcoHarmonogram.Sandbox` (`probe-actions`, `edge-cases`, `investigate-address`,
   `find-test-addresses`). Each scenario's `FOUND` header has the raw observations; the dumps were local.
 - The mobile app's newer API (`apie.ecoharmonogram.pl`), which we don't use, is in [APP-API.md](APP-API.md).
+- **[static] sources**: open-source clients on GitHub (Home Assistant waste_collection_schedule
+  `EcoHarmonogramPL.py`, kzuraw/ecoharmonogram-ics, meloos/ecoharmonogram-api, wChoros/ecoharmonogram-ics,
+  lubieniebieski/kiedysmieci, ArturZurawski/cmg_waste_collection), the town-hall widget's front end
+  (`pluginv1.dtsolution.pl`, an Angular bundle) and the Android app ([APP-API.md](APP-API.md#sources)).
+  ecoharmonogram.pl's own site redirects to dtsolution.pl, and its `/api/` answers 403.
+
+## Why api.php
+
+Decided 2026-11-30: **stay on `api.php`**. The current app no longer calls it, but it is the frozen legacy surface
+the open-source integrations depend on (see [Other hosts](#other-hosts-not-used)), so it is unlikely to change
+quietly. The live contract tests guard every behaviour we rely on, and two canary tests watch the app's API. Moving
+to the app's API is a separate piece of work, planned in [APP-API.md](APP-API.md#moving-to-the-app-api).
 
 ## Contents
 
-- [Transport](#transport) · [Encodings](#encodings) · [Errors](#errors)
+- [Why api.php](#why-apiphp) · [Transport](#transport) · [Encodings](#encodings) · [Errors](#errors)
 - Actions: [getTowns](#gettowns) · [getSchedulePeriods](#getscheduleperiods) · [getStreets](#getstreets) ·
   [getSchedules](#getschedules) · [getTownsForCommunity (not used)](#gettownsforcommunity-not-used)
 - [Odd cases](#odd-cases) · [Rate limits](#rate-limits) · [Other hosts](#other-hosts-not-used)
