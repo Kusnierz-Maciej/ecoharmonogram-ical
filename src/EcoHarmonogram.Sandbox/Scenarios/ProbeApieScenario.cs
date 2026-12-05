@@ -26,11 +26,11 @@ namespace EcoHarmonogram.Sandbox.Scenarios;
 ///
 /// Args: [town] [street] [number], default "Tarnowskie Góry" "Rynek" "4".
 ///
-/// FOUND (2026-11-30), Tarnowskie Góry / Rynek 4, 10 requests:
+/// FOUND (2026-11-30), a Tarnowskie Góry address, 10 requests:
 /// - Works without a login or the device fingerprint: clientId is the only required default (missing → 400
 ///   {"success":false,"status":"error","data":{"clientId":{"clientId":"clientId must not be empty"}}}). communityId
 ///   may be empty; phonedata/appdata are optional. GET with a query string answers the same as POST.
-/// - Same data as api.php (town 4549, period 11918, street 32623808, the same 50 schedule rows), proper
+/// - Same data as api.php (town 4549, period 11918, the same street id, the same 50 schedule rows), proper
 ///   Content-Type application/json, no BOM. Envelope {success, status, data}.
 /// - Real errors: missing parameter → 400 with per-field messages (/schedule without streetName). BUT every
 ///   400 body holds the error object TWICE, back to back (not valid JSON as a whole). townId=abc → 200 and

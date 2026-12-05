@@ -1,20 +1,18 @@
 info:
-  name: 1. GetTowns
+  name: 1. Get towns
   type: http
   seq: 1
 
 http:
   method: GET
-  url: "{{BaseUrl}}?action=getTowns&townName=Tarnowskie Góry"
+  url: "{{BaseUrl}}?action=getTowns&townName={{townName}}"
   params:
     - name: action
-      value: getTowns
+      value: "getTowns"
       type: query
     - name: townName
-      value: Tarnowskie Góry
+      value: "{{townName}}"
       type: query
-  body:
-    type: form-urlencoded
   auth: inherit
 
 settings:

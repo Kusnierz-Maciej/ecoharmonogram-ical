@@ -69,7 +69,7 @@ internal static class CalendarNames
 internal abstract record QueryResult
 {
     /// <param name="TownName">The town as ecoharmonogram.pl spells it ("Tarnowskie Góry" for "Tarnowskie Gory").</param>
-    /// <param name="StreetName">The street as ecoharmonogram.pl spells it ("Rynek" for "rynek"); the request's
+    /// <param name="StreetName">The street as ecoharmonogram.pl spells it ("Żary" for "zary"); the request's
     /// text when the API gives none.</param>
     internal record Success(List<ScheduleEntry> Entries, string TownName, string StreetName) : QueryResult;
     internal record ValidationFailed(IDictionary<string, string[]> Errors) : QueryResult;
@@ -121,7 +121,7 @@ internal class Endpoint
                             return null;
                         }
 
-                        // The address as ecoharmonogram.pl spells it, not as typed: "Rynek" → "Rynek".
+                        // The address as ecoharmonogram.pl spells it, not as typed: "Zary" → "Żary".
                         var address = CalendarNames.Address(success.StreetName, request.HouseNumber!, success.TownName);
                         var location = $"{address}, Poland";
                         var calendarName = customName ?? CalendarNames.Default(address);

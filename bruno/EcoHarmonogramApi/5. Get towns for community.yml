@@ -1,17 +1,17 @@
 info:
-  name: 5. GetTownsForCommunity
+  name: 5. Get towns for community (not used)
   type: http
   seq: 5
 
 http:
   method: GET
-  url: "{{BaseUrl}}?action=getTownsForCommunity&communityId=216"
+  url: "{{BaseUrl}}?action=getTownsForCommunity&communityId={{communityId}}"
   params:
     - name: action
-      value: getTownsForCommunity
+      value: "getTownsForCommunity"
       type: query
     - name: communityId
-      value: "216"
+      value: "{{communityId}}"
       type: query
   auth: inherit
 

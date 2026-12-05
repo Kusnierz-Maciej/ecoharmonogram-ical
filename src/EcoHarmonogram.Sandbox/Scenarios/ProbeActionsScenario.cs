@@ -21,7 +21,7 @@ namespace EcoHarmonogram.Sandbox.Scenarios;
 ///
 /// Args: [town] [street] [number], default "Tarnowskie Góry" "Rynek" "4".
 ///
-/// FOUND (2026-11-30), Tarnowskie Góry / Rynek 4, 76 requests:
+/// FOUND (2026-11-30), a Tarnowskie Góry address, 76 requests:
 /// - Five actions answer: getTowns, getSchedulePeriods, getStreets, getSchedules and getTownsForCommunity
 ///   (communityId → the community's towns; same Town shape, but icon / isStrNmrReq null). All 26 other
 ///   candidates, lower/upper-case action names, an empty or missing action: empty body. Action names are
@@ -42,8 +42,8 @@ namespace EcoHarmonogram.Sandbox.Scenarios;
 /// - getSchedulePeriods for Tarnowskie Góry: one period (2026), id 11918 (the 2025 id in the .http files,
 ///   11341, is gone).
 /// - getStreets: blank streetName/number → street "id" is a COMMA-SEPARATED list of ids (Street.Id is int:
-///   would not deserialize); type 1 (no name), 2 (name, or name+number), 3 ("4a": 2 streets, the "4"
-///   single-family one and a "Bloki" entry with empty numbers). Street name match is case-insensitive.
+///   would not deserialize); type 1 (no name), 2 (name, or name+number), 3 (house number with a letter suffix: 2
+///   streets, the plain number's single-family one and a "Bloki" entry with empty numbers). Street name match is case-insensitive.
 ///   groupId=1 + empty choosedStreetIds: same streets, 2 bytes shorter (search differs).
 /// - getSchedules: schedulePeriodId can be omitted (same answer). scheduleDescription entries also carry
 ///   month/days/year/scheduleDescriptionId copied from some schedule row: meaningless, ignore them.

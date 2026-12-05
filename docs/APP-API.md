@@ -77,9 +77,9 @@ All POST with the default parameters. `data` shapes are from the app's serialize
   `notificationDaysBefore`, `scheduleperiod_id`, `isHtml`, `sortOrder`, `visInCompl`, `visInPlugin`, `masterId`,
   `slaveId`, `doNotShowDates`, `customTextWhenNoDates` — without api.php's meaningless `month/days/year` copies.
 - No `street` or `town` object (api.php has both). `hubtopics.address` lists push-notification topics built from the
-  address and the `clientId` (`cmid216-street-rynek-` …); `clientstamp` is a JSON string of the address.
-- [probed] For Tarnowskie Góry / Rynek 4 the data was identical to api.php: town 4549, period 11918, street
-  32623808, the same 50 schedule rows (same row ids).
+  address and the `clientId` (`cmid216-street-<street>-` …, Polish letters as `_`); `clientstamp` is a JSON string of the address.
+- [probed] For a Tarnowskie Góry address the data was identical to api.php: town 4549, period 11918, the same
+  street id and the same 50 schedule rows (same row ids).
 - The app's street step: when the answer's `type` isn't `1` and the user didn't pick a group, it takes `streets[0]`
   and clears its id (`copyAndClearId`), then lets `/schedule` resolve by name and number. Worth reading again before
   porting the street-choice logic.

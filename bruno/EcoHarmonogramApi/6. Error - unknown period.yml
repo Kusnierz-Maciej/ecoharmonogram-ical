@@ -1,0 +1,31 @@
+info:
+  name: 6. Error example - unknown period (empty body)
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{BaseUrl}}?action=getStreets&townId={{townId}}&schedulePeriodId=999999999&streetName={{streetName}}&number={{houseNumber}}"
+  params:
+    - name: action
+      value: "getStreets"
+      type: query
+    - name: townId
+      value: "{{townId}}"
+      type: query
+    - name: schedulePeriodId
+      value: "999999999"
+      type: query
+    - name: streetName
+      value: "{{streetName}}"
+      type: query
+    - name: number
+      value: "{{houseNumber}}"
+      type: query
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5

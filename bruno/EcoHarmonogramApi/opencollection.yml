@@ -14,10 +14,28 @@ config:
         password: ""
       bypassProxy: ""
 
+# ecoharmonogram.pl legacy API (api.php), what the service calls. What each action does: docs/API-NOTES.md.
+# Example address: Tarnowskie Góry, Rynek 4 (the town hall). Ids as of 2026-12-05: periods are per calendar year,
+# so after New Year run 2. and put its id in schedulePeriodId (and 3.'s street id in streetId).
+# Every answer is 200 text/html with a UTF-8 BOM; an error is an empty body (see 6.).
 request:
   variables:
     - name: BaseUrl
       value: https://www.ecoharmonogram.pl/api/api.php
+    - name: townName
+      value: Tarnowskie Góry
+    - name: townId
+      value: "4549"
+    - name: schedulePeriodId
+      value: "11964"
+    - name: streetName
+      value: Rynek
+    - name: houseNumber
+      value: "4"
+    - name: streetId
+      value: "32623808"
+    - name: communityId
+      value: "216"
 bundled: false
 extensions:
   bruno:

@@ -42,7 +42,7 @@ about in other people's code is marked **[static]**.
   presumably). Parsed exactly and culture-independently (`ApiDates` in the Handler).
 - **Days**: `schedules[].days` is a `;`-separated list of days of the month (`"12;26"`), always with at least one day
   in what we saw.
-- **Polish characters** are `\u`-escaped in JSON (`"Rynek"`); HTML in `footer` and `description`.
+- **Polish characters** are `\u`-escaped in JSON (`"Tarnowskie G\u00f3ry"`); HTML in `footer` and `description`.
 - Booleans are `"0"`/`"1"` strings (`isStrNmrReq`, `visInCompl`, `doNotShowDates`).
 - `null` appears for optional fields (`search.number`, `search.choosedStreetIds`, and `icon`/`isStrNmrReq` from
   getTownsForCommunity).
@@ -133,15 +133,15 @@ to `Warmińsko-mazurskie`).
 |---|---|---|
 | `townId` | yes | |
 | `schedulePeriodId` | yes | unknown → [empty answer](#errors) |
-| `streetName` | no | matched case- and diacritics-insensitively (`rynek`, `Rynek`) |
+| `streetName` | no | matched case- and diacritics-insensitively (`zary`, `ŻARY` for `Żary`) |
 | `number` | no | house number as typed (`4`, `4a`) |
 | `groupId`, `choosedStreetIds` | no | the old app's street-group selection; `groupId=1` + empty `choosedStreetIds` gave the same streets |
 
 ```json
-{"streets":[{"id":"32623808","name":"Rynek","region":"","numbers":"4","numberFrom":"","numberTo":"",
-  "sides":"Zabudowa jednorodzinna","g1":"","g2":"","g3":"","g4":"","g5":"","townName":"Tarnowskie Góry",
+{"streets":[{"id":"32623808","name":"Rynek","region":"","numbers":"","numberFrom":"","numberTo":"",
+  "sides":"Bloki","g1":"","g2":"","g3":"","g4":"","g5":"","townName":"Tarnowskie Góry",
   "townDistrict":"Tarnowskie Góry","townProvince":"Śląskie"}],
- "type":2,"search":{"schedulePeriodId":"11918","townId":"4549","number":"4","streetName":"Rynek",
+ "type":3,"search":{"schedulePeriodId":"11964","townId":"4549","number":"4","streetName":"Rynek",
   "choosedStreetIds":null},"groups":{"items":[],"groupId":""}}
 ```
 
@@ -154,8 +154,9 @@ to `Warmińsko-mazurskie`).
     (Tarnowskie Góry `Xyzzyqwerty` → 489 entries; Dąbrowa near Śrem, which has no street "Dąbrowa" → its 11 streets).
     The Handler answers "No street found".
   - `2`: the name (and number, if given) matched.
-  - `3`: the number matched no entry's list, so the entries without a number list come back (`4a` → the "4" entry
-    and the street's `Bloki` entry; a village's `1` → both property types). **In a village without named streets the
+  - `3`: the number matched no entry's list, so the entries without a number list come back (Tarnowskie Góry,
+    `Rynek` `4` → only the street's `Bloki` entry; a number with a letter suffix → the plain number's entry and the
+    `Bloki` entry; a village's `1` → both property types) [example above: 2026-12-05]. **In a village without named streets the
     street name is ignored** (Koplin with `Xyzzyqwerty` → its two entries).
 - **A blank street name and number list the town's streets** [probed 2026-12-01, `probe-street-lists`]: `type` 1,
   one entry per street name, without `numbers` or `sides` (Tarnowskie Góry: 489 names; Ruda Dolna: "bez nazwy
@@ -166,9 +167,9 @@ to `Warmińsko-mazurskie`).
   street name). `Street.Id` used to be an `int`, so **a mistyped street name in a big town made the answer unreadable
   (502) until 2026-11-30**; now `Street.IdRaw` reads either form (`Id` = the single id or 0, `Ids` = all).
 - `townName`, `townDistrict`, `townProvince` are present when a name was given.
-- **The street name matches without case and diacritics** [2026-11-30]: `rynek` finds `Rynek`, and `name`
+- **The street name matches without case and diacritics** [2026-11-30]: `zary` finds `Żary` (in Odrowąż), and `name`
   comes back in the official spelling. The calendar's default name and `LOCATION` use it (and getTowns' `name`),
-  so a URL typed without Polish characters still shows "Rynek 4, Tarnowskie Góry".
+  so a URL typed without Polish characters still shows "Żary 1, Odrowąż".
 - `groups.items` (`streetName`, `name`, `choosedStreetIds`) and `g1`–`g5`: never non-empty in our probes. Other
   clients use them to pick a sub-schedule ("street groups") [static]. Not used.
 
@@ -192,16 +193,16 @@ property types for house number 1):
 | `lng` | no | see [Transport](#transport) |
 
 ```json
-{"schedules":[{"id":"23480588","month":"1","days":"10","year":"2026","scheduleDescriptionId":"117410"}, …],
- "scheduleDescription":[{"id":"117410","name":"TERMIN PŁATNOŚCI","description":"Opłatę …",
+{"schedules":[{"id":"23607362","month":"1","days":"10","year":"2026","scheduleDescriptionId":"117931"}, …],
+ "scheduleDescription":[{"id":"117931","name":"TERMIN PŁATNOŚCI","description":"Opłatę …",
    "typeId":"33","color":"#E30000","notificationType":"1","notificationText":"10. upływa termin …",
    "notificationDaysBefore":"7","visInCompl":"0","customTextWhenNoDates":"","doNotShowDates":"0",
-   "month":"12","days":"18","year":"2026","scheduleDescriptionId":"117411"}, …],
- "street":{"id":"32623808","name":"Rynek","region":"","numbers":"4","numberFrom":"","numberTo":"",
-   "sides":"Zabudowa jednorodzinna","stamp":"e194d745f65c2d1d4deeb43704978a20"},
+   "month":"12","days":"4;11;18","year":"2026","scheduleDescriptionId":"117926"}, …],
+ "street":{"id":"32623808","name":"Rynek","region":"","numbers":"","numberFrom":"","numberTo":"",
+   "sides":"Bloki","stamp":"54d37b87d9e4884c51d9f75098ee7351"},
  "town":{"name":"Tarnowskie Góry","district":"Tarnowskie Góry","province":"Śląskie"},
- "schedulePeriod":{"startDate":"2026-01-01","endDate":"2026-12-31","changeDate":"2026-11-20 15:21:27"},
- "name":"PL;ZM_2;S_3;B_5;W_6","id":"12514194","groupname":"1. Zab. Jednorodzina",
+ "schedulePeriod":{"startDate":"2026-01-01","endDate":"2026-12-31","changeDate":"2026-12-02 14:04:36"},
+ "name":"PL;ZM_18;T_2;SZ_2;P_2;B_4","id":"12530632","groupname":"3. Bloki",
  "search":{"number":null},"footer":"<p>NIE WYRZUCAJ TAK JAK LECI …"}
 ```
 
@@ -213,7 +214,7 @@ property types for house number 1):
   mapped. A "waste type" can also be a payment deadline (`TERMIN PŁATNOŚCI`, `typeId` 33).
 - `typeId`: the vendor's category (1 segregated, 5 glass/paper/metal, 7 bulky, 31 mixed, 33 payment, 76/77 bio…),
   not unique per name. Not used.
-- `id`/`name`/`groupname`: the schedule group, not the street (`id` 12514194 ≠ street 32623808). `footer`: HTML.
+- `id`/`name`/`groupname`: the schedule group, not the street (`id` 12530632 ≠ street 32623808). `footer`: HTML.
 - Waste types seen at the saved test addresses: `LiveApiCoverageTests.KnownWasteTypes` (17 names on 2026-11-30).
 - **A name can contain a comma** (`Wielkogabaryty, ZSEiE oraz odzież i tekstylia`, Odrowąż). `exclude=` splits on
   commas, so such a name is written with `_` in place of the comma: `wielkogabaryty_zseie_oraz_odziez_i_tekstylia`.
@@ -280,7 +281,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | getTowns with an unknown name → empty list | Handler: "No town found" | `GetTowns_unknown_name_returns_an_empty_list_not_an_error` |
 | Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today` |
 | Street name + house number → exactly one street with a single numeric id | Handler step 3 | `Street_name_and_house_number_resolve_to_exactly_one_street` |
-| Town and street typed without diacritics come back spelled officially ("rynek" → `Rynek`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
+| Town and street typed without diacritics come back spelled officially ("zary" → `Żary`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
 | An unknown street name → `type` 1 with the town-wide list (comma ids readable) | Handler: "No street found"; `Street.IdRaw` | `Unknown_street_name_returns_type_1_with_the_town_wide_list` |
 | A blank street name and number list the town's street names (none blank, the saved street among them) | `/lookup/streets` (the URL builder's street picker) | `Blank_street_name_lists_the_towns_street_names` |
 | Property types come back as separate entries, each with its own `sides` | `side=`, the schedule comparison | `Property_types_come_back_as_separate_entries_with_their_sides` |

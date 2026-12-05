@@ -423,8 +423,8 @@ async function chooseTown(town, district) {
 // ── 2–4. Street, number, property type, waste types ──────────────────────────────────────────────────────────
 
 /**
- * For finding a street in the picker only: lower case, no Polish characters, no spaces or punctuation, so "low",
- * "łow" and "1go maja" find "Rynek" and "1-go Maja". Whether an address resolves is still the server's call.
+ * For finding a street in the picker only: lower case, no Polish characters, no spaces or punctuation, so "zw",
+ * "żw" and "1go maja" find "Żwirowa" and "1-go Maja". Whether an address resolves is still the server's call.
  */
 const fold = s => s.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 

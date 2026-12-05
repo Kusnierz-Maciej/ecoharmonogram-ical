@@ -123,15 +123,15 @@ public class PipelineTests
         _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
             .Returns(new GetTownsResponse { Towns = [new Town { Id = 1, Name = "Tarnowskie Góry" }] });
         _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new GetStreetsResponse { Streets = [new Street { Id = 3, Name = "Rynek" }] });
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = 3, Name = "Żwirowa" }] });
         using var factory = CreateFactory();
 
         var response = await factory.CreateClient().GetAsync(
-            $"/calendar?apiKey={Key}&townName=Tarnowskie+Gory&streetName=rynek&houseNumber=4");
+            $"/calendar?apiKey={Key}&townName=Tarnowskie+Gory&streetName=zwirowa&houseNumber=4");
 
-        await Assert.That((await CalendarNames(response)).Name).IsEqualTo("Harmonogram odpadów – Rynek 4, Tarnowskie Góry");
+        await Assert.That((await CalendarNames(response)).Name).IsEqualTo("Harmonogram odpadów – Żwirowa 4, Tarnowskie Góry");
         var ical = (await response.Content.ReadAsStringAsync()).Replace("\r\n ", "");
-        await Assert.That(ical).Contains("LOCATION:Rynek 4\\, Tarnowskie Góry\\, Poland");
+        await Assert.That(ical).Contains("LOCATION:Żwirowa 4\\, Tarnowskie Góry\\, Poland");
     }
 
     [Test]

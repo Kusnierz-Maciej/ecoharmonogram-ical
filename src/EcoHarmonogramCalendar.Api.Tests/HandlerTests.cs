@@ -335,13 +335,13 @@ public class HandlerTests
         _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
             .Returns(new GetTownsResponse { Towns = [new Town { Id = TownId, Name = "Tarnowskie Góry" }] });
         _api.GetStreetsAsync(Arg.Any<GetStreetsRequest>(), Arg.Any<CancellationToken>())
-            .Returns(new GetStreetsResponse { Streets = [new Street { Id = StreetId, Name = "Rynek" }] });
+            .Returns(new GetStreetsResponse { Streets = [new Street { Id = StreetId, Name = "Żwirowa" }] });
 
-        var result = await CreateHandler().Handle(ValidRequest() with { TownName = "tarnowskie gory", StreetName = "rynek" });
+        var result = await CreateHandler().Handle(ValidRequest() with { TownName = "tarnowskie gory", StreetName = "zwirowa" });
 
         var success = await Assert.That(result).IsTypeOf<QueryResult.Success>();
         await Assert.That(success!.TownName).IsEqualTo("Tarnowskie Góry");
-        await Assert.That(success.StreetName).IsEqualTo("Rynek");
+        await Assert.That(success.StreetName).IsEqualTo("Żwirowa");
     }
 
     [Test]

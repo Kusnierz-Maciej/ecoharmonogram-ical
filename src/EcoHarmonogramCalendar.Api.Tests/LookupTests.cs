@@ -352,7 +352,7 @@ public class LookupTests
                 Type = 1,
                 Streets =
                 [
-                    new Street { IdRaw = "5,6", Name = "Żwirowa" }, new Street { IdRaw = "7", Name = "Rynek" },
+                    new Street { IdRaw = "5,6", Name = "Żwirowa" }, new Street { IdRaw = "7", Name = "Łąkowa" },
                     new Street { IdRaw = "8", Name = "Lipowa" }, new Street { IdRaw = "9", Name = "Lipowa" },
                 ],
             });
@@ -361,7 +361,7 @@ public class LookupTests
         var json = await Json(await factory.CreateClient().SendAsync(Get($"/lookup/streets?townName={Town}")));
 
         await Assert.That(json.GetProperty("streets").EnumerateArray().Select(s => s.GetString()))
-            .IsEquivalentTo(new[] { "Lipowa", "Rynek", "Żwirowa" }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+            .IsEquivalentTo(new[] { "Lipowa", "Łąkowa", "Żwirowa" }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(json.GetProperty("town").GetProperty("district").GetString()).IsEqualTo("Gmina Testowa");
         await _api.Received(1).GetStreetsAsync(
             Arg.Is<GetStreetsRequest>(r => r.StreetName == "" && r.Number == "" && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());

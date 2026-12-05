@@ -154,13 +154,13 @@ public class LiveApiContractTests
     public async Task Names_typed_without_diacritics_come_back_spelled_officially()
     {
         // The calendar's default name and location use the names the API gives back, not the typed ones: typed as
-        // "tarnowskie gory" / "rynek", they must come back as "Tarnowskie Góry" / "Rynek".
-        var address = TestAddresses.All[0]; // Tarnowskie Góry, Rynek: diacritics in both
+        // "odrowaz" / "zary", they must come back as "Odrowąż" / "Żary".
+        var address = TestAddresses.All.Single(a => a.Town == "Odrowąż"); // Odrowąż, Żary: diacritics in both
         var (town, period) = await TownAndPeriodAsync(address);
 
-        var towns = (await Api.GetTownsAsync(new GetTownsRequest { TownName = "tarnowskie gory" })).Towns;
+        var towns = (await Api.GetTownsAsync(new GetTownsRequest { TownName = "odrowaz" })).Towns;
         var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
-            { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "rynek", Number = address.Number })).Streets;
+            { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "zary", Number = address.Number })).Streets;
 
         await Assert.That(towns.Single(t => t.Id == town.Id).Name).IsEqualTo(address.Town);
         await Assert.That(streets).HasSingleItem();
