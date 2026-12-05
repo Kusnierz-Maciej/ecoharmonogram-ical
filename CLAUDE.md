@@ -1,14 +1,19 @@
 # EcoHarmonogramIcal
 
-## Versioning
+## Versioning and releases
 
-When asked to create a new version:
+**The tag is the version.** There is nothing to bump: the csproj's `<Version>` is `0.0.0-dev` for local builds, and
+the release workflow passes the tag's version (`-p:Version=`). Version format: `MAJOR.MINOR.PATCH` (semver). Tag
+format: `v1.2.0`, signed and annotated, on `main`.
 
-1. Update `<Version>` in `src/EcoHarmonogramIcal/EcoHarmonogramIcal.csproj`
-2. Commit: `chore: bump project version to <version>`
-3. Create an annotated tag: `git tag -a v<version> -m "v<version>"`
+To release, use the **`create-release`** skill (`/create-release [version]`). Pushing the tag runs
+`.github/workflows/release.yml`: offline tests, the multi-arch image (linux-x64, linux-arm64) pushed to
+`ghcr.io/kusnierz-maciej/ecoharmonogram-ical` as `<tag>` and `latest`, and a GitHub release with the raw commit
+list, which the skill rewrites into readable notes. A failed build leaves the tag without a release: re-run the
+workflow for that tag, or fix on `main` and release the next patch.
 
-Version format: `MAJOR.MINOR.PATCH` (semver). Tag format: `v1.2.0`.
+Pull requests and pushes to `main` run `.github/workflows/pr-checks.yml` (Release build with warnings as errors,
+offline tests).
 
 ## Debugging the ecoharmonogram.pl API — use EcoHarmonogram.Sandbox
 
@@ -49,7 +54,8 @@ dotnet test --project EcoHarmonogramApiClient.Tests --treenode-filter '/**[Categ
   guarded by live tests"). New reliance on API behaviour: confirm it with the sandbox, add the test, add the row.
 - A live failure means the API changed: investigate (sandbox), then change code, docs and test on purpose.
 - **Nightly** (`.github/workflows/verify-api-contract.yml`, 03:40 Europe/Warsaw): runs the live tests of the **latest
-  `v*` tag** (not main), reports counts, failed tests and warnings in the run summary (warnings also as annotations,
+  released `v*` tag** (not main; a tag without a GitHub release is skipped, except the pre-workflow tags up to
+  v1.7.0, used until the first release exists), reports counts, failed tests and warnings in the run summary (warnings also as annotations,
   via the `LIVE_API_WARNINGS` file), opens or comments on one `api-contract-compatibility` issue on failure and closes
   it when a scheduled run passes again. Manual run: Actions → "Run workflow", optional ref. Tags older than the live
   tests (v1.3.0) are skipped with a notice.

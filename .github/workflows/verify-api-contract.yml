@@ -2,7 +2,7 @@ name: Verify ecoharmonogram.pl API contract compatibility
 
 # Nightly: does the latest released version still work against the live ecoharmonogram.pl API?
 # Runs the live contract tests (category LiveApi, docs/API-NOTES.md "Contracts guarded by live tests") of the latest
-# v* tag, not main: the question is whether what's deployed still works. A failure opens (or comments on) one issue
+# released v* tag, not main: the question is whether what's deployed still works. A failure opens (or comments on) one issue
 # labelled api-contract-compatibility; the next passing scheduled run closes it. Warnings from passing tests (a new
 # waste type, the app's API disagreeing with api.php) become annotations and lines in the run summary.
 # No secrets: the API is public. About 120 light requests per run, through the client's rate limit.
@@ -40,11 +40,18 @@ jobs:
         id: ref
         env:
           INPUT_REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           ref="$INPUT_REF"
           if [ -z "$ref" ]; then
-            # Default: the latest release tag (this repo releases by tag, see CLAUDE.md "Versioning").
-            ref=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+            # Default: the latest v* tag that has a PUBLISHED release. This skips a "dangling" tag whose release
+            # workflow failed (tag pushed, no image or release), so the check doesn't test an unreleased commit.
+            for t in $(git tag -l 'v*' --sort=-v:refname); do
+              if gh release view "$t" >/dev/null 2>&1; then ref="$t"; break; fi
+            done
+            # Tags from before the release workflow (v1.7.0 and older) have no GitHub release: until the first
+            # one exists, fall back to the latest tag.
+            [ -n "$ref" ] || ref=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
           fi
           if [ -z "$ref" ]; then echo "No v* tag found"; exit 1; fi
           git checkout --detach "$ref"
