@@ -63,3 +63,9 @@ src/EcoHarmonogram.Sandbox/out/
 
 # Client libraries restored by LibMan on build (src/EcoHarmonogramCalendar.Api/libman.json)
 src/EcoHarmonogramCalendar.Api/wwwroot/lib/
+
+# IDE and personal settings
+.idea/
+*.DotSettings.user
+.claude/settings.local.json
+**/http-client.private.env.json
