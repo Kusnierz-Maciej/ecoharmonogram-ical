@@ -1,7 +1,0 @@
-### Get a calendar
-GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI
-Accept: application/json
-
-### Get a calendar - only sorted waste, with a custom name
-GET {{HostAddress}}/calendar?apiKey={{ApiKey}}&townName=Tarnowskie%20G%C3%B3ry&streetName=Rynek&houseNumber=4&exclude=TERMIN PŁATNOŚCI,BIO,ODPADY ZMIESZANE&name=Ratusz – tylko segregowane
-Accept: application/json

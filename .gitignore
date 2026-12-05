@@ -68,4 +68,3 @@ src/EcoHarmonogramIcal/wwwroot/lib/
 .idea/
 *.DotSettings.user
 .claude/settings.local.json
-**/http-client.private.env.json
