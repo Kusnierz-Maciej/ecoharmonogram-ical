@@ -57,6 +57,14 @@ Calendar apps refresh subscriptions every few hours (Google about every 8–24 h
 setting); with the one-day cache the usual load is one 4-call burst per address per day. A burst of 15 covers about
 3 cold addresses at once, then one cold address every 2 s.
 
+### Timeouts and retries
+
+Each call to ecoharmonogram.pl gets 3 s per attempt and up to 3 attempts. A timeout, network error, 5xx, 408 or 429
+is retried after a short exponential backoff with jitter (from 0.25 s, at most 0.5 s); an empty answer (the API's
+"bad request") and other 4xx are not. Worst case, one call gives up after 10 s, not counting time spent waiting
+for a rate-limit token: each retry takes a token like any other call. A call that still fails is answered with a 502.
+These timings are fixed in code (`EcoHarmonogramResilience`), not configuration.
+
 ## Health checks
 
 | Endpoint | Checks | Used by |

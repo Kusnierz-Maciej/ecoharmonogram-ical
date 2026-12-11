@@ -18,7 +18,8 @@ dotnet run --project EcoHarmonogramIcal                                         
   tag: CI publishes the image and the GitHub release.
 
 ecoharmonogram.pl is a small vendor's service: the client rate-limits its own calls (a burst of 15, then 2 per
-second) and caches answers. Please keep it that way, and probe like a user, not a load test.
+second, retries included) and caches answers. A hung or failing call is retried at most twice and gives up within
+10 s ([CONFIGURATION.md](CONFIGURATION.md#timeouts-and-retries)). Please keep it that way, and probe like a user, not a load test.
 
 ## More
 

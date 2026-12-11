@@ -1,5 +1,6 @@
 using EcoHarmonogramApiClient;
 using Microsoft.AspNetCore.Diagnostics;
+using Polly.Timeout;
 using Refit;
 
 namespace EcoHarmonogramIcal.Infrastructure.Telemetry;
@@ -20,7 +21,9 @@ internal sealed class UnhandledExceptionHandler(ILogger<UnhandledExceptionHandle
         // ApiRequestException, which is not an ApiException: classify by the cause.
         var cause = exception is ApiRequestException { InnerException: { } inner } ? inner : exception;
 
-        if (cause is EcoHarmonogramEmptyResponseException or ApiExceptionBase or HttpRequestException or TaskCanceledException)
+        // TimeoutRejectedException: the client's last attempt timed out (EcoHarmonogramResilience).
+        if (cause is EcoHarmonogramEmptyResponseException or ApiExceptionBase or HttpRequestException
+            or TaskCanceledException or TimeoutRejectedException)
         {
             var detail = cause switch
             {

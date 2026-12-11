@@ -7,8 +7,8 @@ namespace EcoHarmonogram.Sandbox.Dumping;
 /// <summary>
 /// Innermost pipeline handler for the sandbox: dumps every PHYSICAL HTTP send (the request as it goes on the wire and
 /// the response) to a per-run <c>.http</c> file named after the api.php <c>action</c> (or the last path segment of a
-/// REST call), e.g. <c>0003_GET_getStreets.http</c>. It sits inside the rate limiter, so a call that waited for a token is dumped once,
-/// when it is actually sent; a transport failure is dumped too.
+/// REST call), e.g. <c>0003_GET_getStreets.http</c>. It sits inside the rate limiter and the retries, so a call that waited for a token is
+/// dumped once, when it is actually sent, and each retry attempt gets its own file; a transport failure is dumped too.
 ///
 /// Bodies are buffered and restored so capturing them does not consume the stream the real send needs.
 /// </summary>

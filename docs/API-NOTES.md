@@ -25,7 +25,8 @@ to the app's API is a separate piece of work, planned in [APP-API.md](APP-API.md
 - [Why api.php](#why-apiphp) · [Transport](#transport) · [Encodings](#encodings) · [Errors](#errors)
 - Actions: [getTowns](#gettowns) · [getSchedulePeriods](#getscheduleperiods) · [getStreets](#getstreets) ·
   [getSchedules](#getschedules) · [getTownsForCommunity (not used)](#gettownsforcommunity-not-used)
-- [Odd cases](#odd-cases) · [Rate limits](#rate-limits) · [Other hosts](#other-hosts-not-used)
+- [Odd cases](#odd-cases) · [Rate limits](#rate-limits) · [Response times](#response-times) ·
+  [Other hosts](#other-hosts-not-used)
 - [Contracts guarded by live tests](#contracts-guarded-by-live-tests) · [Trusted, not tested](#trusted-not-tested)
 
 ## Transport
@@ -260,6 +261,24 @@ property types for house number 1):
 
 No rate-limit headers, and no blocking seen at our client's limit (burst 15, then 2 per second): 76 requests in
 ~40 s on 2026-11-30. Not probed further on purpose (a small vendor's service). One uncached calendar costs 4 calls.
+
+## Response times
+
+Measured 2026-12-11 from Poland: 91 requests in 50 s (at most 2 per second, one kept-alive connection), the 4-call
+chain for each saved test address twice, plus 3 full town lists. No errors.
+
+| Call | n | median | p90 | max | Answer |
+|---|---|---|---|---|---|
+| `getTowns` (by name) | 22 | 0.02 s | 0.03 s | 0.10 s (first request, TLS handshake) | ~200 B |
+| `getSchedulePeriods` | 22 | 0.02 s | 0.02 s | 0.02 s | ~120 B |
+| `getStreets` | 22 | 0.02 s | 0.03 s | 0.04 s | ~400 B |
+| `getSchedules` | 22 | 0.02 s | 0.03 s | 0.04 s | ~8 KB |
+| `getTowns` with an empty name (all ~7,000 towns) | 3 | 0.79 s | 0.97 s | 0.97 s | 1.3 MB, first byte after ~0.74 s |
+
+Not measured from GitHub's runners (further away). Our code never asks for the full town list. What it means for
+the client: a slow answer is rare; the failure seen is a **hang**: on 2026-12-11 one nightly `getStreets` was never
+answered and held the call for HttpClient's 100 s default. Hence 3 s per attempt (about 150× a normal call, 4× the
+full town list) and up to 3 attempts, at most 10 s per call ([CONFIGURATION.md](CONFIGURATION.md#timeouts-and-retries)).
 
 ## Other hosts (not used)
 

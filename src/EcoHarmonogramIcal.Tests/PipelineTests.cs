@@ -252,6 +252,21 @@ public class PipelineTests
         await Assert.That(await response.Content.ReadAsStringAsync()).Contains("could not be reached");
     }
 
+    [Test]
+    public async Task Upstream_timeout_after_retries_is_a_502_problem()
+    {
+        // The client's per-attempt timeout (Polly) throws TimeoutRejectedException, not TaskCanceledException, once
+        // the retries are used up: still an upstream failure, not a 500.
+        _api.GetTownsAsync(Arg.Any<GetTownsRequest>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(AsRefitThrowsIt(new Polly.Timeout.TimeoutRejectedException("The operation didn't complete within the allowed timeout of '00:00:03'.")));
+        using var factory = CreateFactory();
+
+        var response = await factory.CreateClient().GetAsync(CalendarUrl());
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
+        await Assert.That(await response.Content.ReadAsStringAsync()).Contains("could not be reached");
+    }
+
     /// <summary>What the real Refit client throws when the HTTP pipeline fails: the cause wrapped in ApiRequestException.</summary>
     private static ApiRequestException AsRefitThrowsIt(Exception cause) =>
         new(new HttpRequestMessage(HttpMethod.Get, "https://www.ecoharmonogram.pl/api/api.php?action=getTowns"),

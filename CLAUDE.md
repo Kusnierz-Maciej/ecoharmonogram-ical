@@ -18,8 +18,8 @@ offline tests).
 ## Debugging the ecoharmonogram.pl API — use EcoHarmonogram.Sandbox
 
 When diagnosing API behaviour (odd responses, a changed payload, a new action), use **`src/EcoHarmonogram.Sandbox`**.
-It drives the real client (same handler chain, rate limit included) and dumps **every HTTP exchange in full**, so wire
-behaviour is inspected instead of guessed. The API is public: no credentials.
+It drives the real client (same handler chain, rate limit and retries included) and dumps **every HTTP exchange in
+full**, so wire behaviour is inspected instead of guessed. The API is public: no credentials.
 
 ```sh
 dotnet run --project src/EcoHarmonogram.Sandbox                    # list scenarios
