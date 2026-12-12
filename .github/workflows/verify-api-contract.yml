@@ -77,7 +77,9 @@ jobs:
           LIVE_API_WARNINGS: ${{ runner.temp }}/live-api-warnings.txt
         run: |
           set -o pipefail
+          # Colour codes are stripped: the steps below look for lines starting with "failed", "total:", …
           dotnet test --project src/EcoHarmonogramApiClient.Tests --treenode-filter '/**[Category=LiveApi]' \
+            | sed -u 's/\x1b\[[0-9;]*m//g' \
             | tee "$RUNNER_TEMP/live-api.log"
 
       - name: Report results

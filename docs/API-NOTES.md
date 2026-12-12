@@ -251,9 +251,12 @@ property types for house number 1):
   districts.
 - **Property types** (`sides`) and **letter suffixes** (`4a`): see [getStreets](#getstreets) and `side=`.
 - **Overlapping periods**: never seen; handled by newest `changeDate`.
-- **Year boundary**: periods are calendar years, and the calendar shows only the active period. So in late
+- **Year boundary**: periods are usually calendar years, and the calendar shows only the active period. So in late
   December the feed has no January dates until 1 January (Polish time), when the new period becomes active —
-  provided the municipality has published it.
+  provided the municipality has published it. The feed can have nothing ahead at all for weeks: on 2026-12-12 the
+  last date for Odrowąż / Żary was 10 December, and none of the 11 saved test addresses had a 2027 period yet.
+- **Half-year periods** exist: Zrecze Małe has 2026-01-01..2026-06-30 and 2026-07-01..2026-12-31 (2026-12-12), so
+  the same gap can appear at the end of June.
 - **Empty schedules**: an unknown `streetId` gives empty lists (above); no real address gave an empty schedule.
 - **Invalid days** (31 February): never seen; the Handler skips such a day with a warning instead of failing.
 
@@ -319,7 +322,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | Towns sharing a name come back together, each with its district | `district=` | `Towns_sharing_a_name_come_back_with_their_districts` |
 | Schedule rows reference described types; `days` is `d;d`; days exist in their month and fall within the period | Handler step 4 (`Schedule.Days`, `new DateOnly`) | `Schedule_rows_reference_described_types_and_valid_days_within_the_period` |
 | getSchedules echoes the requested period | (sanity: rows belong to the period we chose) | `Schedule_period_given_back_matches_the_one_asked_for` |
-| The whole flow yields dated entries, some still ahead | the calendar endpoint | `Calendar_flow_yields_dated_entries_for_a_saved_address` |
+| The whole flow yields dated entries, some still ahead (in the period's last three months: reaching into those months) | the calendar endpoint | `Calendar_flow_yields_dated_entries_for_a_saved_address` |
 | Every saved test address still resolves (**fails** when one disappears) | the live tests themselves | `LiveApiCoverageTests.Saved_test_addresses_still_resolve` |
 | Waste-type names at the saved addresses are known (**warns** on a new one) | `exclude=` | `LiveApiCoverageTests.Waste_types_at_the_saved_addresses_are_known` |
 | The app's API still answers like [APP-API.md](APP-API.md) (**fails**), and serves the same schedule as api.php (**warns** if not) | nothing yet: the future migration | `AppApiCanaryTests.*` |

@@ -288,7 +288,13 @@ public class LiveApiContractTests
             .ToList();
 
         await Assert.That(entries).IsNotEmpty();
-        await Assert.That(entries.Any(e => e.Date >= LiveApi.PolishToday())).IsTrue();
+
+        // Something still ahead, except in the period's last three months: the year's last collection can be weeks before
+        // the period ends (Odrowąż: 10 December 2026), and the next period's dates come only with the next period. Then
+        // the schedule must still reach into those three months (for a calendar year: 30 September or later).
+        var today = LiveApi.PolishToday();
+        var nearEnd = Date(period.EndDate).AddMonths(-3);
+        await Assert.That(entries.Max(e => e.Date)).IsGreaterThanOrEqualTo(today < nearEnd ? today : nearEnd);
     }
 
     // ── helpers ───────────────────────────────────────────────────────────────────────────────────────────────
