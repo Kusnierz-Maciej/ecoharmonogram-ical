@@ -57,7 +57,8 @@ dotnet test --project EcoHarmonogramApiClient.Tests --treenode-filter '/**[Categ
   released `v*` tag** (not main; a tag without a GitHub release is skipped, except the pre-workflow tags up to
   v1.7.0, used until the first release exists), reports counts, failed tests and warnings in the run summary (warnings also as annotations,
   via the `LIVE_API_WARNINGS` file), opens or comments on one `api-contract-compatibility` issue on failure and closes
-  it when a scheduled run passes again. Manual run: Actions → "Run workflow", optional ref. Tags older than the live
+  it when a scheduled run passes again. Manual run: Actions → "Run workflow", optional ref; without a ref (latest
+  release) a pass closes the issue too, a failure never opens or comments on one. Tags older than the live
   tests (v1.3.0) are skipped with a notice.
 - Keep these lists current: `TestAddresses.All` (when `Saved_test_addresses_still_resolve` fails, re-run
   `find-test-addresses`) and `LiveApiCoverageTests.KnownWasteTypes` (when it warns about new waste types).

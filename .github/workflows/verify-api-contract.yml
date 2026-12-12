@@ -3,7 +3,7 @@ name: Verify ecoharmonogram.pl API contract compatibility
 # Nightly: does the latest released version still work against the live ecoharmonogram.pl API?
 # Runs the live contract tests (category LiveApi, docs/API-NOTES.md "Contracts guarded by live tests") of the latest
 # released v* tag, not main: the question is whether what's deployed still works. A failure opens (or comments on) one issue
-# labelled api-contract-compatibility; the next passing scheduled run closes it. Warnings from passing tests (a new
+# labelled api-contract-compatibility; the next passing scheduled run, or manual run without a ref, closes it. Warnings from passing tests (a new
 # waste type, the app's API disagreeing with api.php) become annotations and lines in the run summary.
 # No secrets: the API is public. About 120 light requests per run, through the client's rate limit.
 
@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Tag, branch or SHA to test (default: latest v* tag)'
+        description: 'Tag, branch or SHA to test (default: latest v* tag; only then does a pass close the open issue)'
         required: false
 
 concurrency:
@@ -129,7 +129,9 @@ jobs:
           fi
 
       - name: Close issue once passing again
-        if: success() && github.event_name == 'schedule' && steps.ref.outputs.skip != 'true'
+        # Scheduled runs, and manual runs of the latest release (no ref given): a pass on another ref says nothing
+        # about the released version.
+        if: success() && !inputs.ref && steps.ref.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED_REF: ${{ steps.ref.outputs.ref }}
