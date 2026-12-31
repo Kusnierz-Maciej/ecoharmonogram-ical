@@ -48,6 +48,12 @@ internal sealed class AddressResolver
     /// <summary><c>getStreets</c> <c>type</c> when the street name matched nothing (the town-wide list follows).</summary>
     internal const int StreetNameNotFound = 1;
 
+    /// <summary>
+    /// How many days ahead a period may start and still be used when none covers today: ecoharmonogram.pl replaces a
+    /// town's old period with the next one before the old one ends (docs/API-NOTES.md, "Odd cases").
+    /// </summary>
+    internal const int MaxDaysUntilPeriodStarts = 31;
+
     private static readonly StringComparer CultureIgnoreCase = StringComparer.CurrentCultureIgnoreCase;
 
     private readonly ILogger _logger;
@@ -158,7 +164,10 @@ internal sealed class AddressResolver
     private static string DistrictChoices(IEnumerable<Town> towns) =>
         string.Join(", ", towns.Select(t => $"{NameKey.Of(t.District)} ({t.District}, {t.Province})").Distinct());
 
-    /// <summary>The period covering today in Poland; the most recently changed one when several do.</summary>
+    /// <summary>
+    /// The period covering today in Poland; the most recently changed one when several do. When none does, the nearest
+    /// one starting within <see cref="MaxDaysUntilPeriodStarts"/> days.
+    /// </summary>
     public async Task<PeriodResult> FindPeriodAsync(Town town, CancellationToken ct)
     {
         GetSchedulePeriodsResponse periodsResponse;
@@ -172,10 +181,17 @@ internal sealed class AddressResolver
             .OrderByDescending(p => ApiDates.ParseDateTime(p.ChangeDate))
             .FirstOrDefault();
 
+        // The next dates are more use than an error: the replaced period's own can't be fetched any more.
+        period ??= periodsResponse.SchedulePeriods
+            .Where(p => ApiDates.ParseDate(p.StartDate) > today && ApiDates.ParseDate(p.StartDate) <= today.AddDays(MaxDaysUntilPeriodStarts))
+            .OrderBy(p => ApiDates.ParseDate(p.StartDate))
+            .ThenByDescending(p => ApiDates.ParseDateTime(p.ChangeDate))
+            .FirstOrDefault();
+
         if (period is null)
         {
             _logger.LogWarning("No active schedule period found for town '{TownName}' on {Today}", town.Name, today);
-            EcoTelemetry.Fail(EcoTelemetry.Outcomes.NoActivePeriod, "No schedule period covers today.");
+            EcoTelemetry.Fail(EcoTelemetry.Outcomes.NoActivePeriod, "No schedule period covers today or starts soon.");
             return new(null, new QueryResult.NotFound("No active schedule period found for the current date.", EcoTelemetry.Outcomes.NoActivePeriod));
         }
 

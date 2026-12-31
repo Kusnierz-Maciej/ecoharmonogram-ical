@@ -20,6 +20,9 @@ public class LiveApiContractTests
     private const string DateFormat = "yyyy-MM-dd";
     private const string DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
 
+    // AddressResolver.MaxDaysUntilPeriodStarts in EcoHarmonogramIcal (not referenced here): keep the same.
+    private const int MaxDaysUntilPeriodStarts = 31;
+
     private static readonly IEcoHarmonogramApi Api = LiveApi.Api;
 
     [Before(HookType.Class)]
@@ -115,7 +118,7 @@ public class LiveApiContractTests
     // ── getSchedulePeriods ────────────────────────────────────────────────────────────────────────────────────
 
     [Test]
-    public async Task Schedule_periods_use_iso_dates_and_one_covers_today()
+    public async Task Schedule_periods_use_iso_dates_and_one_covers_today_or_starts_soon()
     {
         var address = TestAddresses.Pick();
         var town = await ExactTownAsync(address.Town);
@@ -130,8 +133,8 @@ public class LiveApiContractTests
             await Assert.That(DateTime.TryParseExact(p.ChangeDate, DateTimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)).IsTrue();
         }
 
-        var today = LiveApi.PolishToday();
-        await Assert.That(periods.Any(p => Date(p.StartDate) <= today && Date(p.EndDate) >= today)).IsTrue();
+        // Usually one covers today; around New Year the next one can replace it days early (31 December 2026).
+        await Assert.That(UsablePeriod(periods)).IsNotNull();
     }
 
     // ── getStreets ────────────────────────────────────────────────────────────────────────────────────────────
@@ -310,12 +313,25 @@ public class LiveApiContractTests
     internal static async Task<(Town Town, SchedulePeriod Period)> TownAndPeriodAsync(TestAddress address)
     {
         var town = await ExactTownAsync(address.Town);
-        var today = LiveApi.PolishToday();
-        var period = (await LiveApi.Api.GetSchedulePeriodsAsync(new GetSchedulePeriodsRequest { TownId = town.Id })).SchedulePeriods
-            .Where(p => Date(p.StartDate) <= today && Date(p.EndDate) >= today)
-            .OrderByDescending(p => DateTime.ParseExact(p.ChangeDate, DateTimeFormat, CultureInfo.InvariantCulture))
-            .First();
+        var periods = (await LiveApi.Api.GetSchedulePeriodsAsync(new GetSchedulePeriodsRequest { TownId = town.Id })).SchedulePeriods;
+        var period = UsablePeriod(periods) ?? throw new InvalidOperationException(
+            $"no schedule period covers today or starts within {MaxDaysUntilPeriodStarts} days " +
+            $"(got: {string.Join(", ", periods.Select(p => $"{p.StartDate}..{p.EndDate}"))})");
         return (town, period);
+    }
+
+    /// <summary>The period the calendar would use (AddressResolver.FindPeriodAsync): covering today, else starting soon.</summary>
+    private static SchedulePeriod? UsablePeriod(IReadOnlyCollection<SchedulePeriod> periods)
+    {
+        var today = LiveApi.PolishToday();
+        var newestFirst = periods
+            .OrderByDescending(p => DateTime.ParseExact(p.ChangeDate, DateTimeFormat, CultureInfo.InvariantCulture))
+            .ToList();
+        return newestFirst.FirstOrDefault(p => Date(p.StartDate) <= today && Date(p.EndDate) >= today)
+            ?? newestFirst
+                .Where(p => Date(p.StartDate) > today && Date(p.StartDate) <= today.AddDays(MaxDaysUntilPeriodStarts))
+                .OrderBy(p => Date(p.StartDate)) // stable: the newest first among equal starts
+                .FirstOrDefault();
     }
 
     internal static async Task<Street> SingleStreetAsync(TestAddress address, Town town, SchedulePeriod period) =>

@@ -92,7 +92,7 @@ scraper): the same lines would arrive twice.
 | `ok` | calendar returned | 200 |
 | `validation_failed` | town, street or house number missing | 400 |
 | `town_not_found`, `town_ambiguous` | no town / several towns with that name | 400 |
-| `no_active_period` | no schedule period covers today | 400 |
+| `no_active_period` | no schedule period covers today or starts within 31 days | 400 |
 | `street_not_found`, `street_ambiguous` | no street / several streets for that address | 400 |
 | `serialize_failed` | the iCalendar could not be written | 500 |
 | `upstream_error` | ecoharmonogram.pl answered an error status, timed out or was unreachable | 502 |

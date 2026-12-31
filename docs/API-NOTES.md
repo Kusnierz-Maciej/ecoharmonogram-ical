@@ -133,7 +133,8 @@ to `Warmińsko-mazurskie`).
 - Every town we probed (12, on 2026-11-30) had **exactly one period, the calendar year 2026**. Ids change every year:
   Tarnowskie Góry's 2025 period, 11341 (in the `.http` and Bruno files until 2026-11-30), is gone.
 - `changeDate` is when the municipality last edited the schedule. The Handler picks, among periods covering today
-  (in Poland), the one with the newest `changeDate`.
+  (in Poland), the one with the newest `changeDate`; when none covers today, the nearest one starting within 31 days
+  (see "Year boundary" in [Odd cases](#odd-cases)).
 - **A listed town can have no period at all** [2026-12-01, `investigate-address Warszawa`]: getTowns finds
   Warszawa (gm. Wronki, the only "Warszawa": the capital isn't on ecoharmonogram.pl), getSchedulePeriods answers an
   empty list. Same answer as below ("No active schedule period", reason `no_active_period` in the URL builder).
@@ -251,10 +252,14 @@ property types for house number 1):
   districts.
 - **Property types** (`sides`) and **letter suffixes** (`4a`): see [getStreets](#getstreets) and `side=`.
 - **Overlapping periods**: never seen; handled by newest `changeDate`.
-- **Year boundary**: periods are usually calendar years, and the calendar shows only the active period. So in late
-  December the feed has no January dates until 1 January (Polish time), when the new period becomes active —
-  provided the municipality has published it. The feed can have nothing ahead at all for weeks: on 2026-12-12 the
-  last date for Odrowąż / Żary was 10 December, and none of the 11 saved test addresses had a 2027 period yet.
+- **Year boundary**: periods are usually calendar years, and the calendar shows one period. While the old one is
+  listed, the feed has no January dates, and can have nothing ahead at all for weeks: on 2026-12-12 the last date for
+  Odrowąż / Żary was 10 December, and none of the 11 saved test addresses had a 2027 period yet.
+- **The next period replaces the old one before the old one ends** [2026-12-31, `investigate-address`]: at 10:49
+  (Polish time) 4 of the 11 saved addresses listed only 2027-01-01..2027-12-31, at 12:45 10 of them; all still had
+  2026 the day before. The old data is gone: Tarnowskie Góry's 2026 period id gives an empty answer in getStreets and
+  empty lists in getSchedules. So when no period covers today, the Handler uses the nearest one starting within
+  31 days (until v1.9.1: "No active schedule period"); collections left in the old period can't be shown.
 - **Half-year periods** exist: Zrecze Małe has 2026-01-01..2026-06-30 and 2026-07-01..2026-12-31 (2026-12-12), so
   the same gap can appear at the end of June.
 - **Empty schedules**: an unknown `streetId` gives empty lists (above); no real address gave an empty schedule.
@@ -313,7 +318,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | getTowns returns the town by its exact name, with ids, district, province | Handler step 1 (exact match; district/province in the ambiguity message) | `GetTowns_returns_the_town_by_its_exact_name` |
 | getTowns matches without case and diacritics | Handler's diacritics-only fallback | `GetTowns_matches_regardless_of_case_and_diacritics` |
 | getTowns with an unknown name → empty list | Handler: "No town found" | `GetTowns_unknown_name_returns_an_empty_list_not_an_error` |
-| Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today` |
+| Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) or starts within 31 days | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today_or_starts_soon` |
 | Street name + house number → exactly one street with a single numeric id | Handler step 3 | `Street_name_and_house_number_resolve_to_exactly_one_street` |
 | Town and street typed without diacritics come back spelled officially ("zary" → `Żary`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
 | An unknown street name → `type` 1 with the town-wide list (comma ids readable) | Handler: "No street found"; `Street.IdRaw` | `Unknown_street_name_returns_type_1_with_the_town_wide_list` |
@@ -338,5 +343,5 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
   one; up to 4 entries are compared.
 - **`getSchedules` ignoring `schedulePeriodId`**: we always send it.
 - **No blocking at 2 requests/s**: we stay at or below it.
-- **Year-boundary handover** (the new period appearing by 1 January): seen only as single-year periods; will show
-  in the live tests in January as "a period covers today".
+- **Year-boundary handover**: the new period appearing by 1 January is up to each municipality. A town left with only
+  its expired period fails the live tests ("no schedule period covers today or starts within 31 days").

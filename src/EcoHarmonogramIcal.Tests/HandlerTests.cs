@@ -294,6 +294,66 @@ public class HandlerTests
             Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Handles a valid request on the given Polish date (noon UTC), with these periods in the API.</summary>
+    private async Task<QueryResult> HandleOnAsync(DateOnly today, params SchedulePeriod[] periods)
+    {
+        ConfigureHappyPath();
+        _api.GetSchedulePeriodsAsync(Arg.Any<GetSchedulePeriodsRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new GetSchedulePeriodsResponse { SchedulePeriods = [.. periods] });
+        var handler = new Handler(NullLogger<Handler>.Instance, new RequestValidator(Options.Create(new CalendarSettings())), _api,
+            new FixedTime(new DateTimeOffset(today, new TimeOnly(12, 0), TimeSpan.Zero)));
+        return await handler.Handle(ValidRequest());
+    }
+
+    private static SchedulePeriod Period(int id, string start, string end, string changed = "2026-12-01 00:00:00") =>
+        new() { Id = id, StartDate = start, EndDate = end, ChangeDate = changed };
+
+    [Test]
+    [Arguments("2026-12-31")] // as seen: 10 of 11 saved addresses had only their 2027 period on 31 December 2026
+    [Arguments("2026-12-01")] // the furthest ahead allowed: 31 days
+    public async Task A_period_starting_soon_is_used_when_none_covers_today(string today)
+    {
+        var result = await HandleOnAsync(DateOnly.ParseExact(today, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Period(2, "2027-01-01", "2027-12-31"));
+
+        await Assert.That(result).IsTypeOf<QueryResult.Success>();
+        await _api.Received().GetStreetsAsync(
+            Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 2), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task A_period_starting_later_than_the_limit_is_not_used()
+    {
+        // 30 November: 1 January is 32 days ahead.
+        var result = await HandleOnAsync(new DateOnly(2026, 11, 30), Period(2, "2027-01-01", "2027-12-31"));
+
+        var notFound = await Assert.That(result).IsTypeOf<QueryResult.NotFound>();
+        await Assert.That(notFound!.Message).Contains("No active schedule period");
+    }
+
+    [Test]
+    public async Task The_period_covering_today_wins_over_a_newer_upcoming_one()
+    {
+        await HandleOnAsync(new DateOnly(2026, 12, 31),
+            Period(1, "2026-01-01", "2026-12-31", changed: "2026-01-01 00:00:00"),
+            Period(2, "2027-01-01", "2027-12-31", changed: "2026-12-30 00:00:00"));
+
+        await _api.Received().GetStreetsAsync(
+            Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 1), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task The_nearest_upcoming_period_is_used_then_the_newest()
+    {
+        await HandleOnAsync(new DateOnly(2026, 12, 31),
+            Period(1, "2027-01-15", "2027-12-31", changed: "2026-12-30 00:00:00"),
+            Period(2, "2027-01-01", "2027-12-31", changed: "2026-12-10 00:00:00"),
+            Period(3, "2027-01-01", "2027-12-31", changed: "2026-12-20 00:00:00"));
+
+        await _api.Received().GetStreetsAsync(
+            Arg.Is<GetStreetsRequest>(r => r != null && r.SchedulePeriodId == 3), Arg.Any<CancellationToken>());
+    }
+
     [Test]
     public async Task Api_dates_parse_whatever_the_current_culture()
     {
