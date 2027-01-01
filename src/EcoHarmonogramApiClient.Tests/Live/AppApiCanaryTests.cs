@@ -34,8 +34,7 @@ public class AppApiCanaryTests
     [Test]
     public async Task App_api_schedule_matches_api_php()
     {
-        var address = TestAddresses.Pick();
-        var (town, period) = await LiveApiContractTests.TownAndPeriodAsync(address);
+        var (address, town, period) = await LiveApiContractTests.PickWithPeriodAsync();
         var street = await LiveApiContractTests.SingleStreetAsync(address, town, period);
         var legacy = await LiveApi.Api.GetSchedulesAsync(new() { StreetId = street.Id, SchedulePeriodId = period.Id });
 

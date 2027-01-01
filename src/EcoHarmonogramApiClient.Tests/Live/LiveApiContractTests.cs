@@ -23,6 +23,9 @@ public class LiveApiContractTests
     // AddressResolver.MaxDaysUntilPeriodStarts in EcoHarmonogramIcal (not referenced here): keep the same.
     private const int MaxDaysUntilPeriodStarts = 31;
 
+    // How long after its last period ended a town may still be without the next one (Frączki, 1 January 2027).
+    private const int MaxDaysWithoutNextPeriod = 31;
+
     private static readonly IEcoHarmonogramApi Api = LiveApi.Api;
 
     [Before(HookType.Class)]
@@ -133,8 +136,10 @@ public class LiveApiContractTests
             await Assert.That(DateTime.TryParseExact(p.ChangeDate, DateTimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out _)).IsTrue();
         }
 
-        // Usually one covers today; around New Year the next one can replace it days early (31 December 2026).
-        await Assert.That(UsablePeriod(periods)).IsNotNull();
+        // Usually one covers today; around New Year the next one can replace it days early (31 December 2026), or come
+        // late (1 January 2027): Saved_test_addresses_still_resolve warns about a late one, and fails when most are.
+        if (!IsNextPeriodLate(periods))
+            await Assert.That(UsablePeriod(periods)).IsNotNull();
     }
 
     // ── getStreets ────────────────────────────────────────────────────────────────────────────────────────────
@@ -142,8 +147,7 @@ public class LiveApiContractTests
     [Test]
     public async Task Street_name_and_house_number_resolve_to_exactly_one_street()
     {
-        var address = TestAddresses.Pick();
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (address, town, period) = await PickWithPeriodAsync();
 
         var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
             { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = address.Street, Number = address.Number })).Streets;
@@ -159,7 +163,7 @@ public class LiveApiContractTests
         // The calendar's default name and location use the names the API gives back, not the typed ones: typed as
         // "odrowaz" / "zary", they must come back as "Odrowąż" / "Żary".
         var address = TestAddresses.All.Single(a => a.Town == "Odrowąż"); // Odrowąż, Żary: diacritics in both
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (town, period) = await TownAndPeriodOrSkipAsync(address);
 
         var towns = (await Api.GetTownsAsync(new GetTownsRequest { TownName = "odrowaz" })).Towns;
         var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
@@ -175,7 +179,7 @@ public class LiveApiContractTests
     {
         // The Handler reads type 1 as "no such street"; the list's comma-separated ids must still deserialize.
         var address = TestAddresses.All[0]; // Tarnowskie Góry: a town with named streets
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (town, period) = await TownAndPeriodOrSkipAsync(address);
 
         var response = await Api.GetStreetsAsync(new GetStreetsRequest
             { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "Xyzzyqwerty", Number = "1" });
@@ -191,9 +195,10 @@ public class LiveApiContractTests
         // The URL builder's street picker (/lookup/streets) is the distinct names of this answer: type 1 with one
         // entry per street in a town, type 2 with the real entries in a village without named streets (Koplin,
         // 2026-12-01). Either way the saved address's street must be among the names, and no name is blank.
-        foreach (var address in new[] { TestAddresses.All[0], TestAddresses.Pick(), new TestAddress("Koplin", "Koplin", "1") })
+        var (picked, _, _) = await PickWithPeriodAsync();
+        foreach (var address in new[] { TestAddresses.All[0], picked, new TestAddress("Koplin", "Koplin", "1") })
         {
-            var (town, period) = await TownAndPeriodAsync(address);
+            var (town, period) = await TownAndPeriodOrSkipAsync(address);
 
             var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
                 { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "", Number = "" })).Streets;
@@ -208,7 +213,7 @@ public class LiveApiContractTests
     {
         // side= and the schedule comparison rely on it. Koplin (Choszczno), 2026-11-30: "nieruchomości
         // zamieszkałe" and "firmy", with slightly different schedules.
-        var (town, period) = await TownAndPeriodAsync(new TestAddress("Koplin", "Koplin", "1"));
+        var (town, period) = await TownAndPeriodOrSkipAsync(new TestAddress("Koplin", "Koplin", "1"));
 
         var streets = (await Api.GetStreetsAsync(new GetStreetsRequest
             { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = "Koplin", Number = "1" })).Streets;
@@ -235,8 +240,7 @@ public class LiveApiContractTests
     [Test]
     public async Task Schedule_rows_reference_described_types_and_valid_days_within_the_period()
     {
-        var address = TestAddresses.Pick();
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (address, town, period) = await PickWithPeriodAsync();
         var street = await SingleStreetAsync(address, town, period);
 
         var schedule = await Api.GetSchedulesAsync(new() { StreetId = street.Id, SchedulePeriodId = period.Id });
@@ -265,8 +269,7 @@ public class LiveApiContractTests
     [Test]
     public async Task Schedule_period_given_back_matches_the_one_asked_for()
     {
-        var address = TestAddresses.Pick();
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (address, town, period) = await PickWithPeriodAsync();
         var street = await SingleStreetAsync(address, town, period);
 
         var schedule = await Api.GetSchedulesAsync(new() { StreetId = street.Id, SchedulePeriodId = period.Id });
@@ -280,8 +283,7 @@ public class LiveApiContractTests
     [Test]
     public async Task Calendar_flow_yields_dated_entries_for_a_saved_address()
     {
-        var address = TestAddresses.Pick();
-        var (town, period) = await TownAndPeriodAsync(address);
+        var (address, town, period) = await PickWithPeriodAsync();
         var street = await SingleStreetAsync(address, town, period);
         var schedule = await Api.GetSchedulesAsync(new() { StreetId = street.Id, SchedulePeriodId = period.Id });
 
@@ -310,14 +312,64 @@ public class LiveApiContractTests
         return towns.Single(t => string.Equals(t.Name, name, StringComparison.CurrentCultureIgnoreCase));
     }
 
+    /// <summary>A random saved address with a usable period: one whose next period is late is passed over.</summary>
+    internal static async Task<(TestAddress Address, Town Town, SchedulePeriod Period)> PickWithPeriodAsync()
+    {
+        foreach (var address in TestAddresses.All.Shuffle())
+        {
+            try
+            {
+                var (town, period) = await TownAndPeriodAsync(address);
+                Console.WriteLine($"test address: {address}");
+                return (address, town, period);
+            }
+            catch (NextPeriodLateException ex)
+            {
+                Console.WriteLine($"passed over {address}: {ex.Message}");
+            }
+        }
+        throw new InvalidOperationException("no saved test address has a usable schedule period");
+    }
+
+    /// <summary>For a test that needs this very address: skipped, with a warning, while its next period is late.</summary>
+    private static async Task<(Town Town, SchedulePeriod Period)> TownAndPeriodOrSkipAsync(TestAddress address)
+    {
+        try
+        {
+            return await TownAndPeriodAsync(address);
+        }
+        catch (NextPeriodLateException ex)
+        {
+            LiveApi.Warn($"Test skipped, {address}: {ex.Message}");
+            Skip.Test($"{address}: {ex.Message}");
+            throw; // not reached: Skip.Test throws
+        }
+    }
+
+    /// <exception cref="NextPeriodLateException">The last period ended recently and the next isn't published yet.</exception>
+    /// <exception cref="InvalidOperationException">No usable period for any other reason.</exception>
     internal static async Task<(Town Town, SchedulePeriod Period)> TownAndPeriodAsync(TestAddress address)
     {
         var town = await ExactTownAsync(address.Town);
         var periods = (await LiveApi.Api.GetSchedulePeriodsAsync(new GetSchedulePeriodsRequest { TownId = town.Id })).SchedulePeriods;
-        var period = UsablePeriod(periods) ?? throw new InvalidOperationException(
-            $"no schedule period covers today or starts within {MaxDaysUntilPeriodStarts} days " +
-            $"(got: {string.Join(", ", periods.Select(p => $"{p.StartDate}..{p.EndDate}"))})");
-        return (town, period);
+        if (UsablePeriod(periods) is { } period)
+            return (town, period);
+
+        var message = $"no schedule period covers today or starts within {MaxDaysUntilPeriodStarts} days " +
+                      $"(got: {string.Join(", ", periods.Select(p => $"{p.StartDate}..{p.EndDate}"))})";
+        throw IsNextPeriodLate(periods) ? new NextPeriodLateException(message) : new InvalidOperationException(message);
+    }
+
+    /// <summary>
+    /// The municipality is late, the API is fine: no usable period, and the last one ended at most
+    /// <see cref="MaxDaysWithoutNextPeriod"/> days ago.
+    /// </summary>
+    private static bool IsNextPeriodLate(IReadOnlyCollection<SchedulePeriod> periods)
+    {
+        if (periods.Count == 0 || UsablePeriod(periods) is not null) return false;
+        var today = LiveApi.PolishToday();
+        var lastEnd = periods.Max(p => Date(p.EndDate));
+        return lastEnd < today && lastEnd >= today.AddDays(-MaxDaysWithoutNextPeriod);
     }
 
     /// <summary>The period the calendar would use (AddressResolver.FindPeriodAsync): covering today, else starting soon.</summary>
@@ -338,3 +390,6 @@ public class LiveApiContractTests
         (await LiveApi.Api.GetStreetsAsync(new GetStreetsRequest
             { TownId = town.Id, SchedulePeriodId = period.Id, StreetName = address.Street, Number = address.Number })).Streets.Single();
 }
+
+/// <summary>A town's last schedule period ended recently and the municipality hasn't published the next one yet.</summary>
+internal sealed class NextPeriodLateException(string message) : Exception(message);

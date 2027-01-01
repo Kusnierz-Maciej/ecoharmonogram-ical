@@ -1,8 +1,12 @@
+using EcoHarmonogramApiClient.Models.GetSchedulePeriods;
+using EcoHarmonogramApiClient.Models.GetTowns;
+
 namespace EcoHarmonogramApiClient.Tests.Live;
 
 /// <summary>
 /// What "all" means today (framework 09 §9.3, coverage tests): every saved test address still resolves (a
-/// disappearing one fails: the list needs updating), and every waste type they show is one we know (a new one is a
+/// disappearing one fails: the list needs updating; one whose municipality is late with the next period is a
+/// <see cref="LiveApi.Warn"/>, unless most are), and every waste type they show is one we know (a new one is a
 /// <see cref="LiveApi.Warn"/>: add it to <see cref="KnownWasteTypes"/>; the names are what <c>exclude=</c> matches).
 /// Walks all saved addresses: about 45 requests, ~25 s at the client's rate limit.
 /// </summary>
@@ -31,6 +35,7 @@ public class LiveApiCoverageTests
     public async Task Saved_test_addresses_still_resolve()
     {
         var broken = new List<string>();
+        var late = new List<string>();
         foreach (var address in TestAddresses.All)
         {
             try
@@ -41,15 +46,26 @@ public class LiveApiCoverageTests
                 if (schedule.Schedules.Count == 0)
                     broken.Add($"{address}: empty schedule");
             }
+            catch (NextPeriodLateException ex)
+            {
+                late.Add($"{address}: {ex.Message}");
+            }
             catch (Exception ex) when (ex is InvalidOperationException or Refit.ApiRequestException)
             {
                 broken.Add($"{address}: {ex.Message}");
             }
         }
 
+        if (late.Count > 0)
+            LiveApi.Warn("Saved test addresses whose next schedule period isn't published yet (nothing to do: the address " +
+                         "fails here if it stays so for a month): " + string.Join(" | ", late));
+
         if (broken.Count > 0)
             Assert.Fail("Saved test addresses no longer resolve (re-run the sandbox's find-test-addresses and update " +
                         "TestAddresses.All): " + string.Join(" | ", broken));
+
+        // One late municipality is normal around New Year; most of them at once means the API changed.
+        await Assert.That(late.Count).IsLessThanOrEqualTo(TestAddresses.All.Count / 2).Because(string.Join(" | ", late));
     }
 
     [Test]
@@ -58,7 +74,16 @@ public class LiveApiCoverageTests
         var seen = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var address in TestAddresses.All)
         {
-            var (town, period) = await LiveApiContractTests.TownAndPeriodAsync(address);
+            Town town;
+            SchedulePeriod period;
+            try
+            {
+                (town, period) = await LiveApiContractTests.TownAndPeriodAsync(address);
+            }
+            catch (NextPeriodLateException)
+            {
+                continue; // Saved_test_addresses_still_resolve warns about it
+            }
             var street = await LiveApiContractTests.SingleStreetAsync(address, town, period);
             var schedule = await LiveApi.Api.GetSchedulesAsync(new() { StreetId = street.Id, SchedulePeriodId = period.Id });
             foreach (var d in schedule.ScheduleDescription)

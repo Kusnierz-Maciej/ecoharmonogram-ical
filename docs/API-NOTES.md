@@ -260,6 +260,9 @@ property types for house number 1):
   2026 the day before. The old data is gone: Tarnowskie Góry's 2026 period id gives an empty answer in getStreets and
   empty lists in getSchedules. So when no period covers today, the Handler uses the nearest one starting within
   31 days (until v1.9.1: "No active schedule period"); collections left in the old period can't be shown.
+- **Or the next period comes late** [2027-01-01, `investigate-address Frączki Frączki 1`]: Frączki (gm. Dywity) still
+  listed only 2026-01-01..2026-12-31, last changed 2026-12-31 11:49:51, while the other 10 saved addresses resolved.
+  The Handler answers "No active schedule period" until the municipality publishes the next one.
 - **Half-year periods** exist: Zrecze Małe has 2026-01-01..2026-06-30 and 2026-07-01..2026-12-31 (2026-12-12), so
   the same gap can appear at the end of June.
 - **Empty schedules**: an unknown `streetId` gives empty lists (above); no real address gave an empty schedule.
@@ -318,7 +321,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | getTowns returns the town by its exact name, with ids, district, province | Handler step 1 (exact match; district/province in the ambiguity message) | `GetTowns_returns_the_town_by_its_exact_name` |
 | getTowns matches without case and diacritics | Handler's diacritics-only fallback | `GetTowns_matches_regardless_of_case_and_diacritics` |
 | getTowns with an unknown name → empty list | Handler: "No town found" | `GetTowns_unknown_name_returns_an_empty_list_not_an_error` |
-| Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) or starts within 31 days | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today_or_starts_soon` |
+| Period dates are `yyyy-MM-dd` / `yyyy-MM-dd HH:mm:ss`; a period covers today (Polish date) or starts within 31 days, unless the last one ended at most 31 days ago (the next is late) | `ApiDates`, `PolishClock`, Handler step 2 | `Schedule_periods_use_iso_dates_and_one_covers_today_or_starts_soon` |
 | Street name + house number → exactly one street with a single numeric id | Handler step 3 | `Street_name_and_house_number_resolve_to_exactly_one_street` |
 | Town and street typed without diacritics come back spelled officially ("zary" → `Żary`) | the calendar's default name and `LOCATION` | `Names_typed_without_diacritics_come_back_spelled_officially` |
 | An unknown street name → `type` 1 with the town-wide list (comma ids readable) | Handler: "No street found"; `Street.IdRaw` | `Unknown_street_name_returns_type_1_with_the_town_wide_list` |
@@ -328,7 +331,7 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 | Schedule rows reference described types; `days` is `d;d`; days exist in their month and fall within the period | Handler step 4 (`Schedule.Days`, `new DateOnly`) | `Schedule_rows_reference_described_types_and_valid_days_within_the_period` |
 | getSchedules echoes the requested period | (sanity: rows belong to the period we chose) | `Schedule_period_given_back_matches_the_one_asked_for` |
 | The whole flow yields dated entries, some still ahead (in the period's last three months: reaching into those months) | the calendar endpoint | `Calendar_flow_yields_dated_entries_for_a_saved_address` |
-| Every saved test address still resolves (**fails** when one disappears) | the live tests themselves | `LiveApiCoverageTests.Saved_test_addresses_still_resolve` |
+| Every saved test address still resolves (**fails** when one disappears; **warns** when its last period ended at most 31 days ago and the next isn't published, **fails** when most are like that) | the live tests themselves | `LiveApiCoverageTests.Saved_test_addresses_still_resolve` |
 | Waste-type names at the saved addresses are known (**warns** on a new one) | `exclude=` | `LiveApiCoverageTests.Waste_types_at_the_saved_addresses_are_known` |
 | The app's API still answers like [APP-API.md](APP-API.md) (**fails**), and serves the same schedule as api.php (**warns** if not) | nothing yet: the future migration | `AppApiCanaryTests.*` |
 
@@ -344,4 +347,5 @@ failure means the behaviour changed: find out how (sandbox), then change code, t
 - **`getSchedules` ignoring `schedulePeriodId`**: we always send it.
 - **No blocking at 2 requests/s**: we stay at or below it.
 - **Year-boundary handover**: the new period appearing by 1 January is up to each municipality. A town left with only
-  its expired period fails the live tests ("no schedule period covers today or starts within 31 days").
+  its expired period is a warning for 31 days (the other live tests pick another address, or are skipped when they
+  need that very one), then fails `Saved_test_addresses_still_resolve`.
