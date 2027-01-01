@@ -139,6 +139,8 @@ public class LookupTests
             {
                 services.RemoveAll<IEcoHarmonogramApi>();
                 services.AddSingleton(_api);
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton<TimeProvider>(new FixedTime(Now)); // the fake schedule is for 2026
             });
         });
 
